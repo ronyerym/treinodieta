@@ -1,0 +1,60 @@
+MANUAL — PAINEL DE TRANSFORMAÇÃO CORPORAL
+
+1. COMO ABRIR
+- No computador, extraia o ZIP inteiro para uma pasta fixa (ex.: Documentos/painel). No Windows: botão direito > Extrair tudo.
+- Abra index.html no Chrome, Edge ou Firefox. Não precisa de internet nem de instalação.
+- Use sempre o MESMO navegador e a MESMA pasta. Mover a pasta ou trocar de navegador pode abrir um banco vazio
+  (nesse caso, restaure o backup). Não use janela anônima.
+- Celular: a tela é adaptada, mas abrir arquivos HTML locais costuma não funcionar em celulares. Para usar no
+  celular é preciso hospedar o sistema num endereço web. Cada aparelho terá seus próprios dados (sem sincronização).
+
+2. TREINAMENTO
+- "Carregar do plano": escolha Treino A–E e toque no exercício; séries e última carga já vêm preenchidas.
+- Repetições diferentes por série: 12/10/10/8. Cargas diferentes: 20/20/22/22. Decimal com vírgula: 22,5.
+- Convenção de carga (mantenha sempre igual):
+    * Barra: peso total, barra + anilhas (pese ou anote o peso das barras).
+    * Dois halteres: peso de CADA halter (o volume é multiplicado por 2).
+    * Unilateral: repetições de UM lado (o volume é multiplicado por 2).
+    * Peso corporal: carga 0 (conta séries e repetições; volume zero).
+    * Prancha lateral: informe segundos.
+- O formulário continua aberto para o próximo exercício. Use Editar, Duplicar ou Excluir no histórico.
+
+3. ALIMENTAÇÃO
+- "Refeições prontas": registra uma refeição do plano de uma vez (há confirmação). Ajuste o que comeu diferente.
+- Ou digite o alimento e a quantidade; o cálculo aparece antes de salvar.
+- Pese sempre na forma indicada na biblioteca (arroz e frango prontos; aveia seca).
+- Ovos: 1 unidade = 50 g; banana = 80 g; pão = 50 g. Ajuste na biblioteca se os seus forem diferentes.
+- Confira no rótulo leite, chocolate e uísque (marcados como estimativa) e edite os valores.
+- Seu óleo ou azeite de preparo precisa ser registrado.
+
+4. METAS
+- "Metas e dados" > Metas. Informe a data de início; as anteriores ficam no histórico e valem para os dias antigos.
+- Metas iniciais (válidas desde 25/12/2026): 2.300 kcal, 165 g proteína, 275 g carboidrato, 60 g gordura,
+  25 g fibra, 5 treinos e 82 séries por semana, peso 88,5 kg, gordura 15%.
+- Peso e % de gordura são apenas referência; o painel ainda não acompanha a evolução deles.
+
+5. BACKUP E RESTAURAÇÃO (faça toda semana)
+- "Metas e dados" > Fazer backup (JSON). O arquivo vai para a pasta Downloads. Copie para a nuvem ou e-mail.
+- Restaurar: "Restaurar backup", escolha o arquivo e confirme. SUBSTITUI os dados atuais.
+- Limpar os dados do navegador APAGA os registros. O backup é a sua única cópia.
+
+6. CSV E PDF
+- Exportar treinos/alimentação gera CSV (abre no Excel em português).
+- Importar acrescenta registros no mesmo formato (data AAAA-MM-DD) e ignora idênticos.
+  CSV não substitui o backup JSON. Se o Excel mudar o formato das datas, a importação é recusada.
+- PDF: botão "Imprimir / salvar PDF" nas análises > destino "Salvar como PDF".
+
+7. COMO LER AS ANÁLISES
+- São regras estatísticas sobre o que você registrou; não é IA generativa nem avaliação profissional.
+- Médias usam só dias com registro. Aderência usa só dias com todas as refeições esperadas
+  (configure quais em "Metas e dados").
+- Estagnação exige ao menos 4 sessões do mesmo exercício.
+- Na semana em andamento, a comparação usa os mesmos dias da semana anterior.
+
+8. PARA ATUALIZAR O SISTEMA NO FUTURO
+Faça um backup antes. Substitua os arquivos na mesma pasta.
+  index.html / styles.css   telas e visual
+  app.js                    navegação, metas, backup
+  ui-treino.js / ui-alimentacao.js   as duas páginas
+  analytics.js (cálculos)   charts.js (gráficos)   export.js (CSV/JSON)
+  database.js (IndexedDB)   seed.js (configuração inicial; só vale na primeira abertura)

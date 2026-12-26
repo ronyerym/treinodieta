@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel de Transformação Corporal</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div><h1>Transformação Corporal</h1><p id="today"></p></div>
+  <nav aria-label="Páginas">
+    <button data-page="treino" class="on">🏋️ Treinamento</button>
+    <button data-page="comida">🍽️ Alimentação</button>
+  </nav>
+  <button id="openConfig" class="ghost">⚙️ Metas e dados</button>
+</header>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<main id="page-treino">
+  <div class="filter" data-filter="t"></div>
+  <section class="cards" id="t-cards"></section>
+
+  <section class="panel" id="t-formbox">
+    <h2>Registrar exercício</h2>
+    <div class="chips"><span>Carregar do plano:</span><span id="t-plan"></span></div>
+    <div class="chips" id="t-planlist"></div>
+    <form id="t-form" autocomplete="off">
+      <label>Data<input type="date" name="date" required></label>
+      <label>Treino<select name="workout"><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>Personalizado</option></select></label>
+      <label>Grupo muscular<select name="group"></select></label>
+      <label class="wide">Exercício<input name="exercise" list="ex-list" required placeholder="Digite para buscar ou criar"><datalist id="ex-list"></datalist></label>
+      <label>Carga (kg)<input name="load" inputmode="decimal" required placeholder="20 ou 20/20/22"></label>
+      <label>Séries<input name="sets" type="number" min="1" max="30" placeholder="3"></label>
+      <label>Repetições por série<input name="reps" required placeholder="12/10/10"></label>
+      <label>RIR (opcional)<input name="rir" type="number" min="0" max="10" step="0.5"></label>
+      <label class="wide">Observações<input name="notes" maxlength="300"></label>
+      <p class="hint" id="t-hint"></p>
+      <div class="actions"><button type="submit" class="primary">Salvar exercício</button><button type="button" id="t-cancel" hidden>Cancelar edição</button></div>
+    </form>
+  </section>
+
+  <div class="grid2">
+    <section class="panel"><h2>Volume de treinamento <small>kg</small></h2><select id="t-volg" aria-label="Grupo do gráfico de volume"></select><div id="t-vol"></div></section>
+    <section class="panel"><h2>Evolução de carga <small>maior carga por dia</small></h2><select id="t-exsel" aria-label="Exercício do gráfico"></select><div id="t-load"></div></section>
+    <section class="panel"><h2>Volume por grupo muscular</h2><div id="t-group"></div></section>
+    <section class="panel"><h2>Séries por grupo muscular</h2><div id="t-gsets"></div></section>
+  </div>
+
+  <section class="panel">
+    <h2>Histórico de exercícios</h2>
+    <div class="row"><select id="t-fex" aria-label="Filtrar exercício"></select><select id="t-fgroup" aria-label="Filtrar grupo"></select></div>
+    <div class="scroll"><table id="t-table"></table></div>
+  </section>
+  <section class="panel"><h2>Recordes pessoais <small>todo o histórico</small></h2><div class="scroll"><table id="t-prs"></table></div></section>
+  <section class="panel"><h2>Histórico por período e comparativos</h2><div id="t-history"></div></section>
+
+  <details class="panel" id="t-libbox"><summary><h2>Biblioteca de exercícios</h2></summary>
+    <p><button id="ex-new">+ Novo exercício</button></p>
+    <div class="scroll"><table id="ex-table"></table></div>
+  </details>
+
+  <section class="panel report" id="t-report">
+    <h2>ANÁLISE ANALÍTICA SEMANAL DO TREINAMENTO</h2>
+    <div class="row noprint"><label>Semana que contém<input type="date" id="t-week"></label><button data-print="t-report">Imprimir / salvar PDF</button></div>
+    <div id="t-analysis"></div>
+  </section>
+</main>
+
+<main id="page-comida" hidden>
+  <div class="filter" data-filter="f"></div>
+  <div class="row"><h2 id="f-daytitle"></h2><label class="inline">Dia <input type="date" id="f-day"></label></div>
+  <section class="cards" id="f-cards"></section>
+
+  <section class="panel">
+    <h2>Registrar alimento</h2>
+    <div class="chips"><span>Refeições prontas:</span><span id="f-short"></span></div>
+    <form id="f-form" autocomplete="off">
+      <label>Data<input type="date" name="date" required></label>
+      <label>Horário<input type="time" name="time" required></label>
+      <label>Refeição<select name="meal"></select></label>
+      <label class="wide">Alimento<input name="food" list="food-list" required><datalist id="food-list"></datalist></label>
+      <label>Quantidade<input name="qty" inputmode="decimal" required></label>
+      <label>Unidade<select name="unit"><option value="g">g</option></select></label>
+      <label class="wide">Observações<input name="notes" maxlength="300"></label>
+      <p class="hint" id="f-preview"></p>
+      <div class="actions"><button type="submit" class="primary">Salvar alimento</button><button type="button" id="f-cancel" hidden>Cancelar edição</button></div>
+    </form>
+  </section>
+
+  <section class="panel"><h2>Alimentos do dia</h2><div class="scroll"><table id="f-table"></table></div>
+    <div class="row"><select id="f-savemeal" aria-label="Refeição a salvar como atalho"></select><button id="f-saveshort">Salvar como refeição pronta</button></div></section>
+
+  <div class="grid2">
+    <section class="panel"><h2>Por dia no período</h2><select id="f-metric" aria-label="Indicador"><option value="kcal">Calorias (kcal)</option><option value="prot">Proteínas (g)</option><option value="carb">Carboidratos (g)</option><option value="fat">Gorduras (g)</option><option value="fib">Fibras (g)</option></select><div id="f-chart"></div></section>
+    <section class="panel"><h2>Aderência e médias do período</h2><div id="f-adherence"></div></section>
+  </div>
+  <section class="panel"><h2>Histórico por período e comparativos</h2><div id="f-history"></div></section>
+
+  <details class="panel"><summary><h2>Biblioteca de alimentos</h2></summary>
+    <p><button id="food-new">+ Novo alimento</button></p>
+    <div class="scroll"><table id="food-table"></table></div>
+    <h3>Refeições prontas</h3><div id="short-list"></div>
+  </details>
+
+  <section class="panel report" id="f-report">
+    <h2>ANÁLISE ANALÍTICA DIÁRIA DA ALIMENTAÇÃO</h2>
+    <div class="row noprint"><button data-print="f-report">Imprimir / salvar PDF</button></div>
+    <div id="f-analysis"></div>
+    <div class="grid2"><div><h3>Calorias por macronutriente</h3><div id="f-macro"></div></div><div><h3>Calorias por refeição</h3><div id="f-meals"></div></div></div>
+  </section>
+</main>
+
+<dialog id="dlg"></dialog>
+<footer id="footer"></footer>
+<input type="file" id="file" hidden>
+
+<script src="database.js"></script>
+<script src="seed.js"></script>
+<script src="analytics.js"></script>
+<script src="charts.js"></script>
+<script src="export.js"></script>
+<script src="app.js"></script>
+<script src="ui-treino.js"></script>
+<script src="ui-alimentacao.js"></script>
+<script>App.start();</script>
+</body>
+</html>
