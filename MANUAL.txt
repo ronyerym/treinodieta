@@ -1,12 +1,11 @@
 MANUAL — PAINEL DE TRANSFORMAÇÃO CORPORAL
 
 1. COMO ABRIR
-- No computador, extraia o ZIP inteiro para uma pasta fixa (ex.: Documentos/painel). No Windows: botão direito > Extrair tudo.
-- Abra index.html no Chrome, Edge ou Firefox. Não precisa de internet nem de instalação.
-- Use sempre o MESMO navegador e a MESMA pasta. Mover a pasta ou trocar de navegador pode abrir um banco vazio
-  (nesse caso, restaure o backup). Não use janela anônima.
-- Celular: a tela é adaptada, mas abrir arquivos HTML locais costuma não funcionar em celulares. Para usar no
-  celular é preciso hospedar o sistema num endereço web. Cada aparelho terá seus próprios dados (sem sincronização).
+- Com a nuvem configurada (veja ATUALIZACAO-01.txt): abra o endereço do seu painel no computador ou no celular e
+  entre com e-mail e senha. Os dados são os mesmos em todos os aparelhos.
+- O indicador no topo mostra a situação. Só considere salvo na nuvem quando aparecer "Sincronizado".
+- Sem internet, os registros ficam numa fila no aparelho e são enviados quando a conexão voltar.
+- Sem a nuvem configurada (config.js vazio): abra index.html; os dados ficam só naquele navegador.
 
 2. TREINAMENTO
 - "Carregar do plano": escolha Treino A–E e toque no exercício; séries e última carga já vêm preenchidas.
@@ -36,7 +35,8 @@ MANUAL — PAINEL DE TRANSFORMAÇÃO CORPORAL
 5. BACKUP E RESTAURAÇÃO (faça toda semana)
 - "Metas e dados" > Fazer backup (JSON). O arquivo vai para a pasta Downloads. Copie para a nuvem ou e-mail.
 - Restaurar: "Restaurar backup", escolha o arquivo e confirme. SUBSTITUI os dados atuais.
-- Limpar os dados do navegador APAGA os registros. O backup é a sua única cópia.
+- Com a nuvem, restaurar vale para TODOS os aparelhos. Sem a nuvem, limpar os dados do navegador apaga tudo.
+- O plano gratuito do Supabase não faz backup automático: o seu backup continua necessário.
 
 6. CSV E PDF
 - Exportar treinos/alimentação gera CSV (abre no Excel em português).
@@ -57,4 +57,7 @@ Faça um backup antes. Substitua os arquivos na mesma pasta.
   app.js                    navegação, metas, backup
   ui-treino.js / ui-alimentacao.js   as duas páginas
   analytics.js (cálculos)   charts.js (gráficos)   export.js (CSV/JSON)
-  database.js (IndexedDB)   seed.js (configuração inicial; só vale na primeira abertura)
+  database.js (cache local)   seed.js (configuração inicial; só vale na primeira abertura)
+  auth.js (login)   sync.js (sincronização)   cloud.js (telas de conta e migração)
+  config.js (endereço e chave pública)   sw.js (abrir offline)   supabase/schema.sql (banco)
+  Ao atualizar, preserve o seu config.js preenchido.

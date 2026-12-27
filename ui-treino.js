@@ -60,7 +60,7 @@
       const rir = f.rir.value === '' ? null : num(f.rir.value);
       if (rir !== null && !(rir >= 0 && rir <= 10)) throw new Error('RIR deve ficar entre 0 e 10.');
       if (f.date.value > today() && !confirm('A data está no futuro. Salvar mesmo assim?')) return;
-      let rec = build(e, { id: editing ? editing.id : DB.uid(), created: editing ? editing.created : Date.now(), date: f.date.value, workout: f.workout.value, loads, reps, rir, notes: f.notes.value.trim() });
+      let rec = build(e, { _v: editing ? editing._v : undefined, id: editing ? editing.id : DB.uid(), created: editing ? editing.created : Date.now(), date: f.date.value, workout: f.workout.value, loads, reps, rir, notes: f.notes.value.trim() });
       // editar sem trocar de exercício preserva a convenção de carga do registro original
       if (editing && editing.exerciseId === e.id) Object.assign(rec, { mult: editing.mult, unilateral: editing.unilateral, measure: editing.measure });
       if (!editing && state.db.workouts.some(r => signature(r) === signature(rec)) && !confirm('Já existe um registro idêntico nesta data. Salvar outro?')) return;
@@ -100,7 +100,7 @@
     ], async v => {
       const other = exByName(v.name);
       if (other && (!e || other.id !== e.id)) throw new Error('Já existe um exercício com esse nome.');
-      await save('exercises', { ...v, name: v.name.trim(), id: e ? e.id : DB.uid(), implements: Number(v.implements), unilateral: v.unilateral === 'true' }, 'Exercício salvo.');
+      await save('exercises', { ...v, _v: e ? e._v : undefined, name: v.name.trim(), id: e ? e.id : DB.uid(), implements: Number(v.implements), unilateral: v.unilateral === 'true' }, 'Exercício salvo.');
     }, 'Use somente seus equipamentos: barra W, barra de supino, 2 halteres, banco e 40 kg de anilhas. Mudanças na convenção de carga valem para novos registros.');
   }
 

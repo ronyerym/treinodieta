@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
 <title>Painel de Transformação Corporal</title>
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -13,9 +14,11 @@
     <button data-page="treino" class="on">🏋️ Treinamento</button>
     <button data-page="comida">🍽️ Alimentação</button>
   </nav>
-  <button id="openConfig" class="ghost">⚙️ Metas e dados</button>
+  <div class="tools"><button id="syncbadge" type="button" hidden aria-live="polite"></button><button id="openConfig" class="ghost">⚙️ Metas e dados</button><button id="logout" class="ghost" hidden>Sair</button></div>
 </header>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="auth" hidden></div>
+<div id="loading">Carregando seus dados…</div>
 
 <main id="page-treino">
   <div class="filter" data-filter="t"></div>
@@ -115,7 +118,10 @@
 <footer id="footer"></footer>
 <input type="file" id="file" hidden>
 
+<script src="config.js"></script>
 <script src="database.js"></script>
+<script src="auth.js"></script>
+<script src="sync.js"></script>
 <script src="seed.js"></script>
 <script src="analytics.js"></script>
 <script src="charts.js"></script>
@@ -123,6 +129,10 @@
 <script src="app.js"></script>
 <script src="ui-treino.js"></script>
 <script src="ui-alimentacao.js"></script>
-<script>App.start();</script>
+<script src="cloud.js"></script>
+<script>
+App.start();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
 </body>
 </html>

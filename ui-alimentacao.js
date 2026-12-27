@@ -40,7 +40,7 @@
     if (!food) return toast('Alimento não cadastrado. Cadastre-o na biblioteca de alimentos.', true);
     if (!(qty > 0 && qty <= 5000)) return toast('Quantidade inválida.', true);
     if (f.date.value > today() && !confirm('A data está no futuro. Salvar mesmo assim?')) return;
-    const rec = record(food, { id: editing ? editing.id : DB.uid(), created: editing ? editing.created : Date.now(), date: f.date.value, time: f.time.value, meal: f.meal.value, qty, unit: f.unit.value, notes: f.notes.value.trim() });
+    const rec = record(food, { _v: editing ? editing._v : undefined, id: editing ? editing.id : DB.uid(), created: editing ? editing.created : Date.now(), date: f.date.value, time: f.time.value, meal: f.meal.value, qty, unit: f.unit.value, notes: f.notes.value.trim() });
     // editar só horário/observação não recalcula com valores de biblioteca mais novos
     if (editing && editing.foodId === food.id && editing.qty === qty && editing.unit === rec.unit) rec.n = editing.n;
     if (!editing && state.db.meals.some(r => signature(r) === signature(rec)) && !confirm('Esse alimento, nessa quantidade, já está nesta refeição. Salvar outro?')) return;
@@ -80,7 +80,7 @@
     ], async x => {
       const other = foodByName(x.name);
       if (other && (!food || other.id !== food.id)) throw new Error('Já existe um alimento com esse nome.');
-      const out = { id: food ? food.id : DB.uid(), name: x.name.trim(), prep: x.prep, unit: x.unit, source: x.source, estimate: x.estimate === 'true' };
+      const out = { _v: food ? food._v : undefined, id: food ? food.id : DB.uid(), name: x.name.trim(), prep: x.prep, unit: x.unit, source: x.source, estimate: x.estimate === 'true' };
       for (const k of ['ref', 'unitG', ...A.KEYS]) {
         const n = x[k].trim() === '' ? null : num(x[k]);
         if (Number.isNaN(n)) throw new Error('Número inválido em ' + k);

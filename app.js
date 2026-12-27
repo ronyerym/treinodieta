@@ -26,23 +26,32 @@
     try {
       await DB.put(store, value);
       await DB.put('settings', { key: 'updatedAt', value: new Date().toISOString() });
-      await reload(); render(); if (msg) toast(msg);
+      await reload(); render(); if (msg) toast(DB.isCloud() ? msg.replace(/\.$/, '') + ' — aguardando o servidor…' : msg);
       return true;
     } catch (e) { toast('Não foi possível salvar: ' + e.message, true); return false; }
   }
   async function remove(store, id, label) {
     if (!confirm(`Excluir ${label}? Esta ação não pode ser desfeita.`)) return;
-    try { await DB.del(store, id); await reload(); render(); toast('Excluído.'); }
+    try { await DB.del(store, id); await reload(); render(); toast(DB.isCloud() ? 'Excluído — aguardando o servidor…' : 'Excluído.'); }
     catch (e) { toast('Não foi possível excluir: ' + e.message, true); }
   }
 
+  function footer() {
+    if (!state.db.workouts) return;
+    const bk = setting('lastBackup'), fmt = v => new Date(v).toLocaleString('pt-BR');
+    const late = state.db.workouts.length + state.db.meals.length > 0 && (!bk || Date.now() - new Date(bk) > 7 * 864e5);
+    const s = DB.isCloud() ? Sync.status() : null, up = setting('updatedAt');
+    const where = s
+      ? `☁️ Banco central na nuvem; este aparelho guarda uma cópia para uso offline. Última sincronização: ${s.lastSync ? fmt(s.lastSync) : 'nunca'}.`
+      : `💾 Dados guardados <b>somente neste navegador, neste aparelho</b> (nuvem não configurada em config.js). Última atualização: ${up ? fmt(up) : 'sem registros'}.`;
+    $('#footer').innerHTML = `${where} <span class="${late ? 'late' : ''}">Último backup neste aparelho: ${bk ? fmt(bk) : 'nunca'}${late ? ' — faça um backup em "Metas e dados".' : ''}</span><br>Análises automáticas por regras estatísticas sobre os seus registros. Não substituem avaliação profissional.`;
+  }
   function render() {
+    if (!state.db.goals || !state.db.goals.length) return;
     $('#today').textContent = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     renderers[state.page]();
-    const up = setting('updatedAt'), bk = setting('lastBackup');
-    const late = state.db.workouts.length + state.db.meals.length > 0 && (!bk || Date.now() - new Date(bk) > 7 * 864e5);
-    const fmt = v => new Date(v).toLocaleString('pt-BR');
-    $('#footer').innerHTML = `💾 Dados guardados <b>somente neste navegador, neste aparelho</b> (sem sincronização). Última atualização: ${up ? fmt(up) : 'sem registros'}. <span class="${late ? 'late' : ''}">Último backup: ${bk ? fmt(bk) : 'nunca'}${late ? ' — faça um backup em "Metas e dados".' : ''}</span><br>Análises automáticas por regras estatísticas sobre os seus registros. Não substituem avaliação profissional.`;
+    footer();
+    if (window.Cloud) Cloud.markPending();
   }
 
   function filterBar(key) {
@@ -125,6 +134,7 @@
       const same = state.db.goals.find(x => x.effective === v.effective);
       if (same && !confirm('Já existe uma meta com essa data. Substituir?')) return;
       rec.id = same ? same.id : DB.uid();
+      if (same) rec._v = same._v;
       if (await save('goals', rec, 'Metas salvas. O histórico anterior foi preservado.')) d.close();
     };
     d.querySelectorAll('[data-meal]').forEach(c => c.onchange = () => save('settings', { key: 'expectedMeals', value: [...d.querySelectorAll('[data-meal]:checked')].map(x => x.dataset.meal) }));
@@ -144,13 +154,13 @@
   async function backup() {
     const stamp = new Date().toISOString();
     await DB.put('settings', { key: 'lastBackup', value: stamp }); await reload();
-    Export.download(`backup-painel-${today()}.json`, JSON.stringify({ app: 'painel-corpo', version: 1, exportedAt: stamp, data: state.db }, null, 1), 'application/json');
+    Export.download(`backup-painel-${today()}.json`, JSON.stringify({ app: 'painel-corpo', version: 1, exportedAt: stamp, data: Object.fromEntries(DB.STORES.map(s => [s, state.db[s].map(DB.clean)])) }, null, 1), 'application/json');
     render(); toast('Backup gerado. Guarde o arquivo em outro lugar (nuvem ou e-mail).');
   }
   async function restore(text) {
     let obj; try { obj = JSON.parse(text); } catch (e) { throw new Error('O arquivo não é um JSON válido.'); }
     const data = Export.validateBackup(obj);
-    if (!confirm(`Restaurar o backup de ${new Date(obj.exportedAt).toLocaleString('pt-BR')}?\n\n${data.workouts.length} registros de treino e ${data.meals.length} de alimentação SUBSTITUIRÃO os dados atuais (${state.db.workouts.length} e ${state.db.meals.length}).`)) return;
+    if (!confirm(`Restaurar o backup de ${new Date(obj.exportedAt).toLocaleString('pt-BR')}?\n\n${data.workouts.length} registros de treino e ${data.meals.length} de alimentação SUBSTITUIRÃO os dados atuais (${state.db.workouts.length} e ${state.db.meals.length})${DB.isCloud() ? ' EM TODOS OS APARELHOS' : ''}.`)) return;
     await DB.writeAll(data, true); await reload(); $('#dlg').close(); render(); toast('Backup restaurado.');
   }
   function csv(kind) {
@@ -161,13 +171,14 @@
   }
 
   async function start() {
+    const cloud = Auth.configured();
     try {
-      await DB.open(); await reload();
-      if (!setting('seeded')) { await DB.writeAll(SEED.data, false); await reload(); }
-    } catch (e) {
-      document.body.innerHTML = `<main><h2>Não foi possível abrir o banco de dados local</h2><p>${esc(e.message)}. Use Chrome, Edge ou Firefox atualizados, fora do modo anônimo.</p></main>`;
-      return;
-    }
+      if (cloud) { if (!(await Cloud.start())) return; await reload(); }
+      else {
+        await DB.open(); await reload();
+        if (!setting('seeded')) { await DB.writeAll(SEED.data, false); await reload(); }
+      }
+    } catch (e) { return fatal(e); }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     Charts.tooltips();
     filterBar('t'); filterBar('f');
@@ -185,8 +196,16 @@
     });
     let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(render, 200); });
     document.addEventListener('visibilitychange', async () => { if (!document.hidden) { await reload(); render(); } });
+    if (cloud) {
+      document.body.classList.add('loading');
+      try { await reload(); render(); await Cloud.firstSync(); await reload(); } catch (e) { return fatal(e); }
+      document.body.classList.remove('loading');
+    } else { $('#syncbadge').hidden = false; $('#syncbadge').textContent = 'Somente neste aparelho'; $('#syncbadge').dataset.state = 'local'; }
     render();
     document.body.dataset.ready = '1';
   }
-  window.App = { $, $$, esc, today, state, renderers, toast, num, range, reload, render, save, remove, history, formDialog, setting, start };
+  function fatal(e) {
+    document.body.innerHTML = `<main><h2>Não foi possível abrir o painel</h2><p>${esc(e.message)}</p><p><button onclick="location.reload()">Tentar de novo</button></p></main>`;
+  }
+  window.App = { $, $$, esc, today, state, renderers, toast, num, range, reload, render, save, remove, history, formDialog, setting, start, footer, pick };
 })();

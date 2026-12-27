@@ -1,0 +1,105 @@
+ATUALIZAÇÃO 01 — PAINEL DE TRANSFORMAÇÃO CORPORAL
+Relatório técnico, testes e instruções
+
+SITUAÇÃO ATUAL (leia primeiro)
+O código está pronto e testado contra um SIMULADOR local que roda o banco PostgreSQL com o mesmo schema.sql.
+A integração com um projeto Supabase real NÃO foi feita nem testada: faltam o seu projeto, o endereço e a chave
+pública, e a publicação na sua hospedagem. Nada foi publicado por mim.
+Com config.js vazio, o painel continua funcionando como antes (dados só no navegador).
+
+A. ARQUITETURA
+Antes: HTML/CSS/JS + IndexedDB; cada aparelho com seus próprios dados.
+Agora: mesmo painel + Supabase (login e PostgreSQL). O IndexedDB vira cache e fila de envio.
+
+Banco escolhido: Supabase. Motivos: PostgreSQL com relacionamentos e restrições de integridade (os dados do
+painel são relacionais); login por e-mail e senha pronto; segurança por linha (RLS) no servidor; tempo real;
+acesso direto do HTML/JS sem servidor próprio e sem bibliotecas externas. O Firestore também sincroniza e tem
+modo offline, mas é um banco de documentos e exigiria o SDK do Google.
+Limites do plano gratuito (confira no site, podem mudar): projeto pausado após 1 semana sem uso, sem backup
+automático, poucos e-mails de autenticação por hora, 500 MB de banco.
+
+Estrutura (supabase/schema.sql):
+  profiles                      usuário: nome, e-mail, configurações, situação, datas
+  exercises                     exercícios cadastrados
+  trainings, training_entries, sets      treino do dia, exercício feito, séries
+  foods                         alimentos cadastrados
+  meals, meal_items             refeição e itens (valores nutricionais gravados no momento do consumo)
+  goals, shortcuts, settings    metas, refeições prontas, configurações
+  sync_counter, sync_state, sync_history   ordem das mudanças, versões/exclusões, versões antigas
+Todas as tabelas têm RLS: cada conta só lê e grava o que é dela; acesso anônimo bloqueado.
+O histórico de um treino guarda a classificação do exercício usada na época.
+
+Sincronização:
+- Salvar grava no aparelho e numa fila; a linha fica marcada como pendente até o servidor confirmar.
+- Tempo real (Supabase Realtime) e, como garantia, consulta a cada 15 s, ao voltar a internet e ao voltar à aba.
+- Cada registro tem versão. Uma alteração feita sobre versão antiga não sobrescreve a nova: aparece um
+  conflito para você escolher "Manter a minha" ou "Manter a do servidor".
+- Exclusões são registradas e não "ressuscitam". Indicador: Conectado, Sincronizando, Sincronizado, Offline,
+  Erro de conexão.
+
+B. MUDANÇAS
+Arquivos novos: config.js, auth.js, sync.js, cloud.js, sw.js, supabase/schema.sql, ATUALIZACAO-01.txt
+Modificados: index.html, styles.css, app.js, database.js, ui-treino.js, ui-alimentacao.js, MANUAL.txt
+Sem alteração: analytics.js, charts.js, export.js, seed.js (cálculos, gráficos e CSV iguais)
+Preservado: páginas, formulários, análises, metas, backup, CSV, PDF.
+Novo: login, logout, recuperação de senha, sincronização, indicador, conflitos, migração, uso offline.
+Visual: tema claro (fundo #F5F7FA, cartões brancos, verde, azul, vermelho e laranja pedidos).
+
+C. MIGRAÇÃO
+Seus dados reais NÃO foram migrados (eles estão no seu aparelho). No teste, com dados de exemplo:
+57 identificados, 57 enviados, 57 conferidos no servidor, 0 conflitos, 0 duplicidades, originais intactos.
+Na sua migração o painel baixa um backup antes, mostra a contagem, confere registro a registro e baixa um
+relatório com os seus números. Possíveis duplicidades são listadas para revisão.
+
+D. TESTES
+Banco (17/17): criar, consultar, editar, reenvio sem duplicar, versão antiga recusada, integridade,
+relacionamentos, isolamento entre contas, anônimo bloqueado, excluir em cascata com histórico.
+Duas sessões independentes, simulando computador e celular (32/32): login, migração, envio nos dois sentidos,
+edição e exclusão, offline e reconexão, conflito, metas, navegador novo, outra conta, análises, sem rolagem
+lateral em 1280 e 390 px, logout.
+Versão anterior em modo local (25/25 verificações da bateria antiga): sem regressão.
+Problemas achados e corrigidos: (1) telas poderiam montar antes de os dados carregarem; (2) após um conflito,
+a tela continuava mostrando o valor antigo.
+NÃO testado: Supabase real, canal de tempo real (o simulador só testa a consulta periódica), celular físico,
+e-mail de recuperação de senha e publicação.
+
+E. INSTRUÇÕES
+
+E1. Antes de tudo
+No painel publicado hoje: "Metas e dados" > Fazer backup (JSON), em cada aparelho que tenha registros.
+Guarde também uma cópia dos arquivos atuais do site.
+
+E2. Criar o banco (os nomes dos menus podem mudar um pouco)
+1. Crie uma conta e um projeto em supabase.com (região São Paulo, se disponível).
+2. SQL Editor > New query > cole todo o supabase/schema.sql > Run.
+3. Project Settings > API Keys: copie a Project URL e a chave "publishable" (ou "anon") para config.js.
+   NUNCA coloque a chave "secret" ou "service_role".
+4. Authentication > URL Configuration: em Site URL e Redirect URLs, coloque o endereço do seu painel.
+
+E3. Publicar
+Envie todos os arquivos (a pasta painel inteira) para a mesma hospedagem, NO MESMO ENDEREÇO de antes. Assim o
+navegador reencontra os dados antigos. Precisa ser https.
+
+E4. Primeiro acesso (comece pelo aparelho que tem mais dados)
+1. Abra o painel > Criar conta > confirme pelo e-mail > Entrar.
+2. Aceite "Baixar backup e migrar" e guarde o backup e o relatório.
+3. Depois de criar a sua conta, desative novos cadastros no Supabase (Authentication > opção de permitir
+   novos usuários).
+
+E5. Celular
+Abra o mesmo endereço, entre com o mesmo e-mail e senha. No menu do navegador, "Adicionar à tela inicial".
+Se o celular tiver registros antigos próprios, aceite a migração.
+
+E6. Se os dados antigos estavam em outro endereço (ou abertos como arquivo no computador)
+Entre na conta > toque no indicador de sincronização > "Migrar dados de um backup (JSON)".
+
+E7. Verificar a sincronização
+O indicador no topo deve mostrar "Sincronizado". Toque nele para ver a última sincronização, pendências e
+conflitos. Teste: salve um registro no computador e veja-o aparecer no celular.
+
+E8. Backup e recuperação
+Faça backup JSON toda semana. Para voltar a um backup: "Restaurar backup" (substitui em TODOS os aparelhos).
+Versões substituídas ou excluídas também ficam na tabela sync_history do Supabase.
+Esqueceu a senha: "Esqueci a senha" na tela de entrada.
+Voltar atrás: republique os arquivos antigos; o banco antigo do navegador não foi alterado. Registros feitos
+depois da atualização precisam ser levados por backup.
