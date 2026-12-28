@@ -22,13 +22,18 @@
 
   async function push() {
     let sent = 0, refused = 0;
+    const held = new Set(); // itens que o banco ainda não sabe guardar ficam na fila
     for (;;) {
-      const queue = (await DB.all('outbox')).sort((a, b) => a.at - b.at).slice(0, 50);
-      if (!queue.length) return { sent, refused };
+      const queue = (await DB.all('outbox')).filter(o => !held.has(o.key)).sort((a, b) => a.at - b.at).slice(0, 50);
+      if (!queue.length) {
+        if (held.size) throw new Error('O banco na nuvem está desatualizado: execute supabase/schema.sql no SQL Editor do Supabase. Suas avaliações estão guardadas neste aparelho, aguardando envio.');
+        return { sent, refused };
+      }
       const results = await rpc('sync_push', { p_ops: queue.map(o => ({ key: o.key, op_id: o.op, store: o.store, id: o.id, data: o.data, base_version: o.base })) });
       for (const r of results) {
         const o = queue.find(x => x.key === r.key);
         if (!o) continue;
+        if (o.store === 'body' && r.status === 'error' && /sync_state_store_check|case not found/i.test(r.message || '')) { held.add(o.key); continue; }
         const now = await DB.get('outbox', o.key);
         await DB.tx([o.store, 'outbox', 'versions', 'conflicts'], 'readwrite', t => {
           if (r.status === 'ok') {

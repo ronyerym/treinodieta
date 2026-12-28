@@ -1,0 +1,62 @@
+ATUALIZAÇÃO 02 — ABA ACOMPANHAMENTO CORPORAL (28/12/2026)
+
+SITUAÇÃO
+Pronta e testada em um SIMULADOR local (PostgreSQL com o mesmo schema.sql). Ainda NÃO publicada e NÃO testada no
+seu Supabase real nem em aparelhos físicos.
+
+PARA COLOCAR NO AR (nesta ordem)
+1. No painel atual: "Metas e dados" > Fazer backup (JSON).
+2. Supabase > SQL Editor > cole todo o supabase/schema.sql novo > Run. Não apaga dados; pode repetir.
+   (Sem este passo, as avaliações ficam guardadas no aparelho, na fila, com aviso "banco desatualizado".)
+3. GitHub ronyerym/treinodieta > Add file > Upload files > arraste o CONTEÚDO da pasta painel > Commit.
+4. Abra https://treinodieta.vercel.app, feche e reabra em cada aparelho.
+
+1. ESTRUTURA ENCONTRADA
+HTML/CSS/JS sem bibliotecas; páginas Treinamento e Alimentação; IndexedDB como cache e fila; Supabase (login,
+RLS, sincronização por versão); backup JSON, CSV, PDF; tema claro. Os arquivos do GitHub eram iguais à Atualização 01.
+
+2. NOVA ABA
+Cartões, registro semanal, histórico, gráficos (gordura, peso, muscular, IMC, composição) por semana, mês,
+trimestre ou período, indicadores derivados, cronograma, previsto x realizado, previsão de 20/18/15%, relatório
+semanal (A a E), relatório mensal, histórico completo com filtro por ano e CSV.
+
+3 e 4. ARQUIVOS
+Novos: body.js (cálculos), ui-corpo.js (tela), ATUALIZACAO-02.txt
+Modificados: index.html, styles.css, app.js, database.js, sync.js, cloud.js, export.js, sw.js,
+supabase/schema.sql, MANUAL.txt
+
+5. BANCO
+Nova tabela acompanhamento_corporal: id, user_id, data_avaliacao, peso_kg, imc, gordura_percentual,
+taxa_muscular_percentual, observacoes, client_created, created_at, updated_at. Com RLS e limites de valores.
+sync_state passa a aceitar a coleção "body". Altura, início e referência ficam em settings ("bodyProfile").
+No navegador, o banco passa da versão 1 para 2, só acrescentando a coleção.
+
+6. CÁLCULOS
+IMC = peso / altura². Gordura (kg) = peso x % / 100. Massa livre = peso - gordura (estimativas).
+Semana = segunda a domingo; vale a avaliação mais recente da semana.
+Ritmo = reta de mínimos quadrados das últimas 16 semanas (mínimo 4 semanas em 21 dias).
+Previsão: mínimo 6 semanas em 42 dias; intervalo com 2 erros padrão; não aparece se a gordura não cai, se oscila
+demais ou se passaria de 5 anos.
+Cronograma: linha reta entre os marcos do documento (0, 3, 6, 9, 12, 18, 24 meses).
+Status: média das 4 últimas semanas contra o previsto, tolerância de 1,0 ponto; "Fora" só com mais de 2 pontos
+em 4 semanas seguidas e pelo menos 8 semanas de histórico; "Meta alcançada" com 3 semanas em 15% ou menos.
+A tolerância e esses critérios são regras do sistema, não vêm do documento.
+
+DIVERGÊNCIA DO DOCUMENTO
+O texto fala em meta aos 15 meses; a tabela só chega a 15% no mês 18 (cerca de 15,6% no mês 15). A aba pede para
+você confirmar qual usar. A opção "mês 15" usa peso e massas calculados, que não estão no documento.
+O documento também não define a data do mês 0: por padrão é a primeira avaliação, e você pode alterar.
+
+7 a 9. DEMONSTRAÇÃO
+Feita com dados de teste no simulador; nenhum dado fictício vai para o seu painel.
+
+10 e 11. TESTES
+Cálculos: 21/21. Banco atualizado sobre dados existentes: 7/7. Aba no navegador com computador e celular
+simulados: 35/35. Regressão da sincronização: 32/32. Banco: 17/17. Modo local anterior: 25/25.
+Não testado: Supabase real, canal de tempo real, celular físico, impressão em PDF dos novos relatórios,
+agrupamento por trimestre.
+
+12. COMO USAR
+Uma vez por semana, nas mesmas condições: abra Acompanhamento Corporal, informe data, peso, gordura e taxa
+muscular (o IMC se preenche sozinho) e salve. Na primeira vez, confira a altura (1,72 m), a data de início e a
+referência do cronograma. Com poucas semanas, o sistema dirá que ainda não há dados suficientes.

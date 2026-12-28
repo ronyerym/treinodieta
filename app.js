@@ -19,6 +19,7 @@
   async function reload() {
     for (const s of DB.STORES) state.db[s] = await DB.all(s);
     state.db.workouts.sort((a, b) => a.date.localeCompare(b.date) || a.created - b.created);
+    state.db.body.sort((a, b) => a.date.localeCompare(b.date) || a.created - b.created);
     state.db.meals.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.created - b.created);
   }
   const setting = key => (state.db.settings.find(s => s.key === key) || {}).value;
@@ -39,7 +40,7 @@
   function footer() {
     if (!state.db.workouts) return;
     const bk = setting('lastBackup'), fmt = v => new Date(v).toLocaleString('pt-BR');
-    const late = state.db.workouts.length + state.db.meals.length > 0 && (!bk || Date.now() - new Date(bk) > 7 * 864e5);
+    const late = state.db.workouts.length + state.db.meals.length + state.db.body.length > 0 && (!bk || Date.now() - new Date(bk) > 7 * 864e5);
     const s = DB.isCloud() ? Sync.status() : null, up = setting('updatedAt');
     const where = s
       ? `☁️ Banco central na nuvem; este aparelho guarda uma cópia para uso offline. Última sincronização: ${s.lastSync ? fmt(s.lastSync) : 'nunca'}.`
@@ -160,7 +161,7 @@
   async function restore(text) {
     let obj; try { obj = JSON.parse(text); } catch (e) { throw new Error('O arquivo não é um JSON válido.'); }
     const data = Export.validateBackup(obj);
-    if (!confirm(`Restaurar o backup de ${new Date(obj.exportedAt).toLocaleString('pt-BR')}?\n\n${data.workouts.length} registros de treino e ${data.meals.length} de alimentação SUBSTITUIRÃO os dados atuais (${state.db.workouts.length} e ${state.db.meals.length})${DB.isCloud() ? ' EM TODOS OS APARELHOS' : ''}.`)) return;
+    if (!confirm(`Restaurar o backup de ${new Date(obj.exportedAt).toLocaleString('pt-BR')}?\n\n${data.workouts.length} registros de treino e ${data.meals.length} de alimentação SUBSTITUIRÃO os dados atuais (${state.db.workouts.length} e ${state.db.meals.length})${data.body ? '' : '. Este backup é anterior ao acompanhamento corporal: suas avaliações atuais serão mantidas'}${DB.isCloud() ? ' EM TODOS OS APARELHOS' : ''}.`)) return;
     await DB.writeAll(data, true); await reload(); $('#dlg').close(); render(); toast('Backup restaurado.');
   }
   function csv(kind) {
@@ -182,11 +183,11 @@
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     Charts.tooltips();
     filterBar('t'); filterBar('f');
-    App.initTraining(); App.initFood();
+    App.initTraining(); App.initFood(); App.initBody();
     $$('nav button').forEach(b => b.onclick = () => {
       state.page = b.dataset.page;
       $$('nav button').forEach(x => x.classList.toggle('on', x === b));
-      $('#page-treino').hidden = state.page !== 'treino'; $('#page-comida').hidden = state.page !== 'comida';
+      ['treino', 'comida', 'corpo'].forEach(p => { $('#page-' + p).hidden = state.page !== p; });
       render();
     });
     $('#openConfig').onclick = openConfig;

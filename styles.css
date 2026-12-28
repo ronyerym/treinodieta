@@ -57,3 +57,13 @@ tr.pending td{background:#fff7ed}tr.pending td:first-child::before{content:'⏳ 
 body.locked header,body.locked main,body.locked footer{visibility:hidden}
 #loading{display:none;text-align:center;color:var(--muted);padding:10px}body.loading #loading{display:block}
 @media print{body{background:#fff;color:#000}body>:not(main),main>:not(.printing){display:none!important}.panel{box-shadow:none}.printing,.printing *{color:#000!important}.printing{background:#fff;border:0;padding:0}.noprint{display:none!important}}
+/* acompanhamento corporal */
+.pagetitle{font-size:18px}.profile{margin:14px 0 4px}.profile input[size]{width:80px}
+.card em{display:block;font-style:normal;font-size:12.5px;color:var(--muted)}.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}.info{color:var(--blue)}
+.badge{display:inline-block;border:1px solid currentColor;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:600;white-space:nowrap}.badge.none{color:var(--muted)}
+.alert.bad{border-left-color:var(--bad);background:#fef2f2;color:var(--text)}.alert.info{border-left-color:var(--blue);background:#eff6ff;color:var(--text)}
+.ref{stroke:var(--muted);fill:none;stroke-width:1.5;stroke-dasharray:6 4}.goalline{stroke:var(--good);stroke-width:1.5;stroke-dasharray:3 3}svg .goaltext{fill:var(--good)}
+.s2line{fill:none;stroke:var(--aqua);stroke-width:2}.s2dot{fill:var(--aqua);stroke:var(--card);stroke-width:2}
+.keys{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--muted);margin:4px 0}.keys i{display:inline-block;width:16px;border-top:3px solid var(--blue);vertical-align:middle;margin-right:5px}.keys i.k-ref{border-top:2px dashed var(--muted)}.keys i.k-goal{border-top:2px dashed var(--good)}.keys i.k-s2{border-top-color:var(--aqua)}
+@media(max-width:520px){nav{flex-wrap:wrap}nav button[data-page=corpo]{flex-basis:100%}}
+.card em span{display:inline;font-size:inherit;color:var(--muted)}.card em span.good{color:var(--good)}.card em span.bad{color:var(--bad)}

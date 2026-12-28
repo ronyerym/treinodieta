@@ -13,6 +13,7 @@
   <nav aria-label="Páginas">
     <button data-page="treino" class="on">🏋️ Treinamento</button>
     <button data-page="comida">🍽️ Alimentação</button>
+    <button data-page="corpo">📏 Acompanhamento Corporal</button>
   </nav>
   <div class="tools"><button id="syncbadge" type="button" hidden aria-live="polite"></button><button id="openConfig" class="ghost">⚙️ Metas e dados</button><button id="logout" class="ghost" hidden>Sair</button></div>
 </header>
@@ -114,6 +115,58 @@
   </section>
 </main>
 
+<main id="page-corpo" hidden>
+  <h2 class="pagetitle">Acompanhamento Corporal</h2>
+  <section class="cards" id="b-cards"></section>
+
+  <section class="panel" id="b-formbox">
+    <h2>Registro semanal</h2>
+    <form id="b-form" autocomplete="off" novalidate>
+      <label>Data da avaliação<input type="date" name="date"></label>
+      <label>Peso (kg)<input name="weight" inputmode="decimal"></label>
+      <label>IMC<input name="bmi" inputmode="decimal"></label>
+      <label>Gordura corporal (%)<input name="bf" inputmode="decimal"></label>
+      <label>Taxa muscular (%)<input name="muscle" inputmode="decimal"></label>
+      <label class="wide">Observações (opcional)<input name="notes" maxlength="300"></label>
+      <p class="hint" id="b-hint"></p>
+      <div class="actions"><button type="submit" class="primary">Salvar avaliação</button><button type="button" id="b-cancel" hidden>Cancelar edição</button></div>
+    </form>
+    <div class="row profile"><label class="inline">Altura (m) <input id="b-height" inputmode="decimal" size="5"></label><label class="inline">Início do projeto (mês 0) <input type="date" id="b-start"></label></div>
+    <p class="hint">Meça sempre em condições parecidas: pela manhã, depois do banheiro, antes de comer e treinar, com hidratação semelhante. A bioimpedância varia com esses fatores; uma leitura isolada não indica ganho de gordura nem perda de músculo.</p>
+  </section>
+
+  <section class="panel"><h2>Histórico de avaliações <small>últimas 8</small></h2><div class="scroll"><table id="b-recent"></table></div></section>
+
+  <div class="row"><label class="inline">Gráficos por <select id="b-group"><option value="week">Semana</option><option value="month">Mês</option><option value="quarter">Trimestre</option></select></label><label class="inline">De <input type="date" id="b-from"></label><label class="inline">até <input type="date" id="b-to"></label><button type="button" id="b-clear" class="small">Todo o período</button></div>
+  <section class="panel"><h2>Percentual de gordura <small>% · meta 15%</small></h2><div id="b-chart-bf"></div></section>
+  <div class="grid2">
+    <section class="panel"><h2>Peso corporal <small>kg</small></h2><div id="b-chart-weight"></div></section>
+    <section class="panel"><h2>Taxa muscular <small>%</small></h2><div id="b-chart-muscle"></div><p class="hint">Subir o percentual não significa necessariamente ganhar músculo em quilos.</p></section>
+    <section class="panel"><h2>IMC <small>indicador complementar</small></h2><div id="b-chart-bmi"></div><p class="hint">O IMC não mede composição corporal. Referências: normal 18,5–24,9; sobrepeso 25–29,9; obesidade a partir de 30.</p></section>
+    <section class="panel"><h2>Composição estimada <small>kg</small></h2><div id="b-chart-mass"></div><p class="hint">Estimativas que dependem do % de gordura informado. Massa livre de gordura não é só músculo: inclui água, ossos e órgãos.</p></section>
+  </div>
+  <section class="panel"><h2>Indicadores derivados</h2><div class="scroll"><table id="b-derived"></table></div></section>
+
+  <section class="panel"><h2>CRONOGRAMA DE TRANSFORMAÇÃO — META 15% DE GORDURA</h2><div id="b-ref"></div><div class="scroll"><table id="b-schedule"></table></div></section>
+  <section class="panel"><h2>Previsto × realizado</h2><div id="b-compare"></div></section>
+  <section class="panel"><h2>Previsão de chegada às metas</h2><div id="b-forecast"></div></section>
+
+  <section class="panel report" id="b-report">
+    <h2>RELATÓRIO SEMANAL DE EVOLUÇÃO CORPORAL</h2>
+    <div class="row noprint"><button data-print="b-report">Imprimir / salvar PDF</button></div>
+    <div id="b-weekly"></div>
+  </section>
+  <section class="panel report" id="b-monthbox">
+    <h2>Relatório mensal</h2>
+    <div class="row noprint"><select id="b-month" aria-label="Mês"></select><button data-print="b-monthbox">Imprimir / salvar PDF</button></div>
+    <div id="b-monthly"></div>
+  </section>
+  <section class="panel"><h2>Histórico completo</h2>
+    <div class="row"><select id="b-year" aria-label="Filtrar por ano"></select><button type="button" id="b-csv">Exportar CSV</button></div>
+    <div class="scroll"><table id="b-table"></table></div>
+  </section>
+</main>
+
 <dialog id="dlg"></dialog>
 <footer id="footer"></footer>
 <input type="file" id="file" hidden>
@@ -126,9 +179,11 @@
 <script src="analytics.js"></script>
 <script src="charts.js"></script>
 <script src="export.js"></script>
+<script src="body.js"></script>
 <script src="app.js"></script>
 <script src="ui-treino.js"></script>
 <script src="ui-alimentacao.js"></script>
+<script src="ui-corpo.js"></script>
 <script src="cloud.js"></script>
 <script>
 App.start();

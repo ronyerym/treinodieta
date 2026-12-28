@@ -1,7 +1,7 @@
 /* sw.js — permite abrir o painel sem internet. Sempre tenta a versão nova primeiro.
    Só guarda os arquivos do próprio site; nenhuma resposta do banco é armazenada aqui. */
-const CACHE = 'painel-v2';
-const FILES = ['./', 'index.html', 'styles.css', 'config.js', 'database.js', 'auth.js', 'sync.js', 'seed.js', 'analytics.js', 'charts.js', 'export.js', 'app.js', 'ui-treino.js', 'ui-alimentacao.js', 'cloud.js'];
+const CACHE = 'painel-v3';
+const FILES = ['./', 'index.html', 'styles.css', 'config.js', 'database.js', 'auth.js', 'sync.js', 'seed.js', 'analytics.js', 'charts.js', 'export.js', 'body.js', 'ui-corpo.js', 'app.js', 'ui-treino.js', 'ui-alimentacao.js', 'cloud.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

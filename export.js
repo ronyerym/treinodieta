@@ -45,11 +45,13 @@
     meals: r => str(r.id) && isDate(r.date) && str(r.name) && str(r.meal) && isNum(r.qty) && r.n && ['kcal', 'prot', 'carb', 'fat', 'fib'].every(k => optNum(r.n[k])),
     goals: r => str(r.id) && isDate(r.effective) && ['kcal', 'prot', 'carb', 'fat', 'fib', 'freq', 'sets', 'weight', 'bf'].every(k => isNum(r[k])),
     shortcuts: r => str(r.id) && str(r.name) && Array.isArray(r.items) && r.items.every(i => str(i.foodId) && isNum(i.qty)),
-    settings: r => str(r.key)
+    settings: r => str(r.key),
+    body: r => str(r.id) && isDate(r.date) && isNum(r.weight) && r.weight > 0 && isNum(r.bmi) && isNum(r.bf) && r.bf < 100 && isNum(r.muscle) && r.muscle <= 100
   };
   function validateBackup(obj) {
     if (!obj || obj.app !== 'painel-corpo' || !obj.data) throw new Error('Este arquivo não é um backup deste painel.');
     Object.keys(rules).forEach(s => {
+      if (s === 'body' && obj.data[s] === undefined) return; // backup feito antes do acompanhamento corporal
       if (!Array.isArray(obj.data[s])) throw new Error(`Backup incompleto: falta "${s}".`);
       const bad = obj.data[s].findIndex(r => !r || !rules[s](r));
       if (bad >= 0) throw new Error(`Registro inválido em "${s}" (posição ${bad + 1}). Nada foi alterado.`);

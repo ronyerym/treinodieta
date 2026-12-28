@@ -54,6 +54,7 @@
     if (store === 'meals') return `${A.dmy(r.date)} · ${r.meal} · ${r.name} ${r.qty} ${r.unit}`;
     if (store === 'goals') return `Metas de ${A.dmy(r.effective)}: ${r.kcal} kcal, P ${r.prot}, C ${r.carb}, G ${r.fat}`;
     if (store === 'foods') return `${r.name}: ${r.kcal} kcal / ${r.ref} ${r.unit} (P ${r.prot}, C ${r.carb}, G ${r.fat})`;
+    if (store === 'body') return `${A.dmy(r.date)} · ${r.weight} kg, ${r.bf}% de gordura, ${r.muscle}% muscular`;
     return r.name || (r.key + ': ' + JSON.stringify(r.value));
   };
   async function panel() {
@@ -76,6 +77,7 @@
   const signature = {
     workouts: r => [r.date, r.workout, r.exerciseId, r.loads.join(), r.reps.join()].join('|'),
     meals: r => [r.date, r.time, r.meal, r.foodId, r.qty, r.unit].join('|'),
+    body: r => [r.date, r.weight, r.bf, r.muscle].join('|'),
     exercises: r => r.name.toLowerCase(), foods: r => r.name.toLowerCase()
   };
   const flag = () => 'painel-migrado-' + Auth.user().id;
@@ -106,7 +108,7 @@
     }
     return out;
   }
-  const NAMES = { exercises: 'Exercícios', workouts: 'Registros de treino', foods: 'Alimentos', meals: 'Itens de refeição', goals: 'Metas', shortcuts: 'Refeições prontas', settings: 'Configurações' };
+  const NAMES = { exercises: 'Exercícios', workouts: 'Registros de treino', foods: 'Alimentos', meals: 'Itens de refeição', goals: 'Metas', shortcuts: 'Refeições prontas', settings: 'Configurações', body: 'Avaliações corporais' };
 
   // busca tudo de novo no servidor e compara registro a registro
   async function validate(items) {

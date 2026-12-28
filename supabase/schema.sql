@@ -15,11 +15,14 @@ create table if not exists sync_counter (
 -- uma linha por registro: versão (concorrência), ordem da mudança e exclusões
 create table if not exists sync_state (
   user_id uuid not null references auth.users(id) on delete cascade,
-  store text not null check (store in ('exercises','workouts','foods','meals','goals','shortcuts','settings')),
+  store text not null check (store in ('exercises','workouts','foods','meals','goals','shortcuts','settings','body')),
   rec_id text not null, version bigint not null, seq bigint not null,
   deleted boolean not null default false, last_op text, updated_at timestamptz not null default now(),
   primary key (user_id, store, rec_id)
 );
+-- bancos criados antes do acompanhamento corporal: atualiza a lista de coleções aceitas (não apaga nada)
+alter table sync_state drop constraint if exists sync_state_store_check;
+alter table sync_state add constraint sync_state_store_check check (store in ('exercises','workouts','foods','meals','goals','shortcuts','settings','body'));
 create index if not exists sync_state_seq on sync_state (user_id, seq);
 -- versões substituídas ou excluídas (permite recuperar dados)
 create table if not exists sync_history (
@@ -114,11 +117,25 @@ create table if not exists settings (
   updated_at timestamptz not null default now(), primary key (user_id, key)
 );
 
+-- ========== Acompanhamento corporal ==========
+create table if not exists acompanhamento_corporal (
+  user_id uuid not null references auth.users(id) on delete cascade, id text not null,
+  data_avaliacao date not null,
+  peso_kg numeric not null check (peso_kg > 0 and peso_kg <= 400),
+  imc numeric not null check (imc between 5 and 100),
+  gordura_percentual numeric not null check (gordura_percentual between 2 and 75),
+  taxa_muscular_percentual numeric not null check (taxa_muscular_percentual between 5 and 100),
+  observacoes text, client_created bigint not null default 0,
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+create index if not exists acompanhamento_corporal_data on acompanhamento_corporal (user_id, data_avaliacao);
+
 -- ========== Row Level Security: cada usuário só acessa o que é dele ==========
 do $$
 declare t text;
 begin
-  foreach t in array array['profiles','sync_counter','sync_state','sync_history','exercises','trainings','training_entries','sets','foods','meals','meal_items','goals','shortcuts','settings'] loop
+  foreach t in array array['profiles','sync_counter','sync_state','sync_history','exercises','trainings','training_entries','sets','foods','meals','meal_items','goals','shortcuts','settings','acompanhamento_corporal'] loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists owner_only on %I', t);
     execute format('create policy owner_only on %I for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()))', t);
@@ -142,6 +159,7 @@ language sql stable security invoker set search_path = public as $$
     from meal_items i join meals m on m.user_id = i.user_id and m.id = i.meal_id where i.user_id = auth.uid() and i.id = p_id)
   when 'goals' then (select jsonb_build_object('id',id,'effective',effective,'kcal',kcal,'prot',protein,'carb',carbs,'fat',fat,'fib',fiber,'freq',freq,'sets',weekly_sets,'weight',weight,'bf',body_fat) from goals where user_id = auth.uid() and id = p_id)
   when 'shortcuts' then (select jsonb_build_object('id',id,'name',name,'meal',meal_type,'time',time,'items',items) from shortcuts where user_id = auth.uid() and id = p_id)
+  when 'body' then (select jsonb_build_object('id',id,'date',data_avaliacao,'weight',peso_kg,'bmi',imc,'bf',gordura_percentual,'muscle',taxa_muscular_percentual,'notes',observacoes,'created',client_created) from acompanhamento_corporal where user_id = auth.uid() and id = p_id)
   when 'settings' then (select jsonb_build_object('key',key,'value',value) from settings where user_id = auth.uid() and key = p_id)
   end
 $$;
@@ -160,6 +178,7 @@ begin
       when 'goals' then delete from goals where user_id = u and id = p_id;
       when 'shortcuts' then delete from shortcuts where user_id = u and id = p_id;
       when 'settings' then delete from settings where user_id = u and key = p_id;
+      when 'body' then delete from acompanhamento_corporal where user_id = u and id = p_id;
     end case;
   elsif p_store = 'exercises' then
     insert into exercises (user_id,id,name,muscle_group,secondary,type,equipment,implements,unilateral,measure,notes)
@@ -193,6 +212,10 @@ begin
   elsif p_store = 'shortcuts' then
     insert into shortcuts (user_id,id,name,meal_type,time,items) values (u,p_id,d->>'name',d->>'meal',d->>'time',d->'items')
     on conflict (user_id,id) do update set name=excluded.name, meal_type=excluded.meal_type, time=excluded.time, items=excluded.items, updated_at=now();
+  elsif p_store = 'body' then
+    insert into acompanhamento_corporal (user_id,id,data_avaliacao,peso_kg,imc,gordura_percentual,taxa_muscular_percentual,observacoes,client_created)
+    values (u,p_id,(d->>'date')::date,(d->>'weight')::numeric,(d->>'bmi')::numeric,(d->>'bf')::numeric,(d->>'muscle')::numeric,d->>'notes',coalesce((d->>'created')::bigint,0))
+    on conflict (user_id,id) do update set data_avaliacao=excluded.data_avaliacao, peso_kg=excluded.peso_kg, imc=excluded.imc, gordura_percentual=excluded.gordura_percentual, taxa_muscular_percentual=excluded.taxa_muscular_percentual, observacoes=excluded.observacoes, updated_at=now();
   elsif p_store = 'settings' then
     insert into settings (user_id,key,value) values (u,p_id,d->'value')
     on conflict (user_id,key) do update set value=excluded.value, updated_at=now();

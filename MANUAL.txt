@@ -61,3 +61,8 @@ Faça um backup antes. Substitua os arquivos na mesma pasta.
   auth.js (login)   sync.js (sincronização)   cloud.js (telas de conta e migração)
   config.js (endereço e chave pública)   sw.js (abrir offline)   supabase/schema.sql (banco)
   Ao atualizar, preserve o seu config.js preenchido.
+
+9. ACOMPANHAMENTO CORPORAL
+- Registre uma vez por semana: data, peso, % de gordura e taxa muscular (IMC automático, pode corrigir).
+- Gráficos, cronograma, previsão e relatórios se atualizam a cada registro. Detalhes em ATUALIZACAO-02.txt.
+- Restaurar um backup antigo, sem avaliações, não apaga as avaliações atuais.

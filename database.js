@@ -2,10 +2,11 @@
    Modo nuvem: cache por usuário + fila de envio (o servidor é a fonte oficial). */
 (function () {
   'use strict';
-  const LEGACY = 'painel-corpo', VERSION = 1;
-  const STORES = ['exercises', 'workouts', 'foods', 'meals', 'goals', 'shortcuts', 'settings'];
+  const LEGACY = 'painel-corpo', VERSION = 2;
+  const STORES = ['exercises', 'workouts', 'foods', 'meals', 'goals', 'shortcuts', 'settings', 'body'];
+  const CORE = STORES.slice(0, 7); // coleções que já existiam na primeira versão
   const SYNC_STORES = ['outbox', 'versions', 'conflicts', 'meta'];
-  const SYNCED_SETTINGS = ['expectedMeals'];
+  const SYNCED_SETTINGS = ['expectedMeals', 'bodyProfile'];
   let db, cloud = false;
   const keyOf = s => (s === 'settings' || SYNC_STORES.includes(s) ? 'key' : 'id');
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -38,9 +39,10 @@
       req.onerror = () => (absent ? resolve(null) : reject(req.error));
       req.onsuccess = () => {
         const old = req.result, data = {};
-        if (!STORES.every(s => old.objectStoreNames.contains(s))) { old.close(); return resolve(null); }
-        const t = old.transaction(STORES, 'readonly');
-        STORES.forEach(s => { const g = t.objectStore(s).getAll(); g.onsuccess = () => { data[s] = g.result; }; });
+        if (!CORE.every(s => old.objectStoreNames.contains(s))) { old.close(); return resolve(null); }
+        const present = STORES.filter(s => old.objectStoreNames.contains(s));
+        const t = old.transaction(present, 'readonly');
+        present.forEach(s => { const g = t.objectStore(s).getAll(); g.onsuccess = () => { data[s] = g.result; }; });
         t.oncomplete = () => { old.close(); resolve(data); };
         t.onerror = () => { old.close(); reject(t.error); };
       };
@@ -90,7 +92,8 @@
       STORES.forEach(s => {
         const k = keyOf(s), now = new Map(before[s].map(v => [v[k], v]));
         const keep = new Set((data[s] || []).map(v => v[k]));
-        if (replace) before[s].forEach(v => { if (!keep.has(v[k])) change(t, s, v[k], null); });
+        // backup antigo sem uma coleção nova não apaga o que existe nela
+        if (replace && data[s]) before[s].forEach(v => { if (!keep.has(v[k])) change(t, s, v[k], null); });
         (data[s] || []).forEach(v => { const old = now.get(v[k]); if (!old || canon(old) !== canon(v)) { const n = clean(v); change(t, s, v[k], n); } });
       });
     });
