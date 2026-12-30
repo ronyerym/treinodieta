@@ -2,7 +2,7 @@
    Modo nuvem: cache por usuário + fila de envio (o servidor é a fonte oficial). */
 (function () {
   'use strict';
-  const LEGACY = 'painel-corpo', VERSION = 2;
+  const LEGACY = 'painel-corpo', VERSION = 3;
   const STORES = ['exercises', 'workouts', 'cardio', 'foods', 'meals', 'goals', 'shortcuts', 'settings', 'body'];
   const CORE = STORES.slice(0, 7); // coleções que já existiam na primeira versão
   const SYNC_STORES = ['outbox', 'versions', 'conflicts', 'meta'];
