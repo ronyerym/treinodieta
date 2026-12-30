@@ -80,8 +80,35 @@
       const c = E.cardio(r, opt());
       if (r.date > today() && !confirm('A data está no futuro. Salvar mesmo assim?')) return;
       if (c.diff != null && Math.abs(c.diff) > c.est * 0.5 && !confirm(`O valor manual (${br(c.manual)} kcal) difere mais de 50% da estimativa (${br(c.est)} kcal). Confirma?`)) return;
-      const rec = Object.assign(r, { _v: editing ? editing._v : undefined, id: editing ? editing.id : DB.uid(), created: editing ? editing.created : Date.now(),
-        kcalEst: c.est == null ? null : Math.round(c.est), kcalUsed: c.used == null ? null : Math.round(c.used), src: c.source, met: c.met || null, kg: c.kg });
+  const rec = Object.assign(r, {
+  _v: editing ? editing._v : undefined,
+  id: editing ? editing.id : DB.uid(),
+  created: editing ? editing.created : Date.now(),
+
+  // Campos usados pela interface local
+  kcalEst: c.est == null ? null : Math.round(c.est),
+  kcalUsed: c.used == null ? null : Math.round(c.used),
+  src: c.source,
+  met: c.met || null,
+  kg: c.kg,
+
+  // Campos compatíveis com o banco Supabase
+  modality: r.type,
+  distanceKm: r.km,
+  paceMinKm: r.pace,
+  durationMin: r.dur,
+  speedKmh: r.speed,
+  routeType: r.route,
+  intensity: r.effort,
+  caloriesManual: r.kcal,
+  caloriesEstimated: c.est == null ? null : Math.round(c.est),
+  caloriesUsed: c.used == null ? null : Math.round(c.used),
+  calorieSource: c.source,
+  energyMethod: null,
+  energyConfidence: c.confidence || null,
+  weightUsed: c.kg || null
+});
+>>>>>>> 04e5ed42114eb6601d35104dae339f993e53cbb8
       if (!editing && state.db.cardio.some(x => x.date === rec.date && x.type === rec.type && x.km === rec.km && x.dur === rec.dur) && !confirm('Já existe uma atividade idêntica nesta data. Salvar outra?')) return;
       if (await save('cardio', rec, editing ? 'Atividade atualizada.' : 'Atividade salva.')) reset();
     } catch (e) { toast(e.message, true); }
