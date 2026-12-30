@@ -3,14 +3,14 @@
 (function () {
   'use strict';
   const LEGACY = 'painel-corpo', VERSION = 3;
-  const STORES = ['exercises', 'workouts', 'cardio', 'foods', 'meals', 'goals', 'shortcuts', 'settings', 'body'];
+  const STORES = ['exercises', 'workouts', 'foods', 'meals', 'goals', 'shortcuts', 'settings', 'body', 'cardio'];
   const CORE = STORES.slice(0, 7); // coleções que já existiam na primeira versão
   const SYNC_STORES = ['outbox', 'versions', 'conflicts', 'meta'];
   const SYNCED_SETTINGS = ['expectedMeals', 'bodyProfile'];
   let db, cloud = false;
   const keyOf = s => (s === 'settings' || SYNC_STORES.includes(s) ? 'key' : 'id');
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  const isSynced = (store, id) => store !== 'settings' || SYNCED_SETTINGS.includes(id);
+  const isSynced = (store, id) => store !== 'settings' || SYNCED_SETTINGS.includes(id) || String(id).startsWith('session:');
   // sem campos internos (_v) e com chaves em ordem, para comparar e enviar
   const clean = v => { const o = { ...v }; delete o._v; return o; };
   const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x)

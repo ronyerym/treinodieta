@@ -51,10 +51,10 @@
   const describe = (store, r) => {
     if (!r) return '(excluído)';
     if (store === 'workouts') return `${A.dmy(r.date)} · ${r.name} · ${r.loads.join('/')} kg × ${r.reps.join('/')}`;
-    if (store === 'cardio') return `${A.dmy(r.date)} · ${r.modality} · ${r.distanceKm} km · ${r.paceMinKm || 'ritmo não informado'} · ${r.caloriesUsed || 0} kcal`;
     if (store === 'meals') return `${A.dmy(r.date)} · ${r.meal} · ${r.name} ${r.qty} ${r.unit}`;
     if (store === 'goals') return `Metas de ${A.dmy(r.effective)}: ${r.kcal} kcal, P ${r.prot}, C ${r.carb}, G ${r.fat}`;
     if (store === 'foods') return `${r.name}: ${r.kcal} kcal / ${r.ref} ${r.unit} (P ${r.prot}, C ${r.carb}, G ${r.fat})`;
+    if (store === 'cardio') return `${A.dmy(r.date)} · ${Energy.TYPES[r.type]} ${r.km ? A.br(r.km, 2) + ' km' : ''} · ${Energy.fmtDur(r.dur)}${r.kcal ? ' · ' + A.br(r.kcal) + ' kcal' : ''}`;
     if (store === 'body') return `${A.dmy(r.date)} · ${r.weight} kg, ${r.bf}% de gordura, ${r.muscle}% muscular`;
     return r.name || (r.key + ': ' + JSON.stringify(r.value));
   };
@@ -77,9 +77,9 @@
   /* ---------- migração (não destrutiva) ---------- */
   const signature = {
     workouts: r => [r.date, r.workout, r.exerciseId, r.loads.join(), r.reps.join()].join('|'),
-    cardio: r => [r.date, r.modality, r.distanceKm, r.durationMin, r.paceMinKm].join('|'),
     meals: r => [r.date, r.time, r.meal, r.foodId, r.qty, r.unit].join('|'),
     body: r => [r.date, r.weight, r.bf, r.muscle].join('|'),
+    cardio: r => [r.date, r.type, r.km, r.dur].join('|'),
     exercises: r => r.name.toLowerCase(), foods: r => r.name.toLowerCase()
   };
   const flag = () => 'painel-migrado-' + Auth.user().id;
@@ -110,7 +110,7 @@
     }
     return out;
   }
-  const NAMES = { exercises: 'Exercícios', workouts: 'Registros de treino', cardio: 'Cardio/corrida', foods: 'Alimentos', meals: 'Itens de refeição', goals: 'Metas', shortcuts: 'Refeições prontas', settings: 'Configurações', body: 'Avaliações corporais' };
+  const NAMES = { exercises: 'Exercícios', workouts: 'Registros de treino', foods: 'Alimentos', meals: 'Itens de refeição', goals: 'Metas', shortcuts: 'Refeições prontas', settings: 'Configurações', body: 'Avaliações corporais', cardio: 'Cardio/corrida' };
 
   // busca tudo de novo no servidor e compara registro a registro
   async function validate(items) {

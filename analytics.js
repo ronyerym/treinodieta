@@ -24,6 +24,7 @@
       '7d': { from: addDays(today, -6), to: today }, '30d': { from: addDays(today, -29), to: today },
       semana: { from: w, to: today }, semanaAnt: { from: addDays(w, -7), to: addDays(w, -1) },
       mes: { from: m, to: today }, mesAnt: { from: monthStart(pm), to: pm },
+      ano: { from: today.slice(0, 4) + '-01-01', to: today },
       custom: custom || { from: addDays(today, -29), to: today }
     })[name];
   }
@@ -35,6 +36,7 @@
       const to = addDays(from, daysBetween(p.from, p.to) - 1), end = monthEnd(from);
       return { from, to: to > end ? end : to };
     }
+    if (name === 'ano') { const y = Number(p.from.slice(0, 4)) - 1; return { from: y + '-01-01', to: y + (p.to.slice(4) === '-02-29' ? '-02-28' : p.to.slice(4)) }; }
     if (name === 'mesAnt') { const to = addDays(p.from, -1); return { from: monthStart(to), to }; }
     const n = daysBetween(p.from, p.to);
     return { from: addDays(p.from, -n), to: addDays(p.from, -1) };
@@ -154,63 +156,8 @@
     };
   }
 
-  /* ---------- GASTO ENERGÉTICO (estimativas transparentes) ----------
-     Valores MET vêm do 2024 Adult Compendium: musculação com múltiplos exercícios
-     3,5 MET; agachamento/terra 5,0 MET; musculação vigorosa 6,0 MET; corrida
-     usa a categoria por velocidade/ritmo. Nunca se converte volume de carga em kcal. */
-  const MET = { strengthModerate: 3.5, strengthCompound: 5.0, strengthVigorous: 6.0, walk: 3.5, bike: 7.5 };
-  const kcalMin = (met, weight) => met * 3.5 * weight / 200;
-  const paceToMin = pace => { const m = String(pace || '').match(/^(\d{1,2}):([0-5]\d)$/); return m ? Number(m[1]) + Number(m[2]) / 60 : null; };
-  const minToPace = min => { if (!(min > 0)) return ''; const whole = Math.floor(min), sec = Math.round((min - whole) * 60); return `${String(whole + (sec === 60 ? 1 : 0)).padStart(2, '0')}:${String(sec === 60 ? 0 : sec).padStart(2, '0')}`; };
-  function strengthDuration(r, opts = {}) {
-    if (Number(r.durationMin) > 0) return { minutes: Number(r.durationMin), method: 'Tempo informado pelo usuário', confidence: 'alta' };
-    const reps = sum(r.reps || [], x => x), setsN = (r.reps || []).length;
-    const secondsPerRep = Number(opts.secondsPerRep) > 0 ? Number(opts.secondsPerRep) : 4;
-    const rest = Number(r.restSec) >= 0 ? Number(r.restSec) : Number(opts.defaultRestSec) || 75;
-    const minutes = (reps * secondsPerRep + Math.max(0, setsN - 1) * rest) / 60;
-    return { minutes, method: `Estimativa: ${secondsPerRep}s/repetição + ${rest}s de intervalo`, confidence: 'moderada' };
-  }
-  function strengthEnergy(r, weight, opts = {}) {
-    const w = Number(weight) > 0 ? Number(weight) : null;
-    const duration = strengthDuration(r, opts);
-    if (!w || !(duration.minutes > 0)) return { kcal: null, met: null, durationMin: duration.minutes, method: duration.method, confidence: 'baixa' };
-    const intensity = String(r.intensity || '').toLowerCase();
-    const compound = /agach|terra|levantamento|circuito/.test(String(r.name || '').toLowerCase());
-    const met = intensity === 'vigoroso' || intensity === 'alto' ? MET.strengthVigorous : compound ? MET.strengthCompound : MET.strengthModerate;
-    return { kcal: kcalMin(met, w) * duration.minutes, met, durationMin: duration.minutes, method: `MET ${met} · fórmula MET × 3,5 × peso ÷ 200 × duração`, confidence: duration.confidence };
-  }
-  function cardioDuration(distance, pace) { const p = paceToMin(pace); return p && Number(distance) > 0 ? Number(distance) * p : null; }
-  function cardioMET(modality, speedKmh, intensity) {
-    const m = String(modality || '').toLowerCase(), s = Number(speedKmh) || 0;
-    if (m.includes('corr') || m.includes('jog')) {
-      if (s >= 14.5) return 12.8; if (s >= 12.1) return 11.5; if (s >= 10.8) return 10.5; if (s >= 9.7) return 9.8; if (s >= 8.4) return 8.5; return 7.0;
-    }
-    if (m.includes('camin')) return s >= 6.4 ? 5.0 : 3.5;
-    if (m.includes('bicic')) return intensity === 'vigoroso' ? 10.0 : 7.5;
-    return intensity === 'vigoroso' ? 7.5 : 5.0;
-  }
-  function cardioEnergy(r, weight) {
-    const duration = Number(r.durationMin) > 0 ? Number(r.durationMin) : cardioDuration(r.distanceKm, r.paceMinKm);
-    const speed = Number(r.speedKmh) > 0 ? Number(r.speedKmh) : (duration > 0 ? Number(r.distanceKm) / (duration / 60) : 0);
-    const met = cardioMET(r.modality, speed, r.intensity);
-    return { durationMin: duration, speedKmh: speed, met, kcal: Number(weight) > 0 && duration > 0 ? kcalMin(met, Number(weight)) * duration : null, method: `Compendium 2024 · MET ${met} · fórmula MET × 3,5 × peso ÷ 200 × duração`, confidence: duration > 0 && Number(weight) > 0 ? 'moderada' : 'baixa' };
-  }
-  function activitySummary(dateISO, workouts, cardio, weight) {
-    const w = workouts.filter(r => r.date === dateISO), c = cardio.filter(r => r.date === dateISO);
-    const strengthKcal = sum(w, r => Number(r.caloriesEstimated) || 0), cardioKcal = sum(c, r => Number(r.caloriesUsed) || 0);
-    return { date: dateISO, strengthKcal, cardioKcal, totalKcal: strengthKcal + cardioKcal,
-      durationMin: sum(w, r => Number(r.durationMin) || 0) + sum(c, r => Number(r.durationMin) || 0),
-      sessions: uniq(w.map(r => r.date + '|' + r.workout)).length + c.length,
-      distanceKm: sum(c, r => Number(r.distanceKm) || 0), workouts: w, cardio: c };
-  }
-  function activityRangeSummary(workouts, cardio, p) {
-    const days = {}; [...workouts, ...cardio].filter(r => inRange(r, p)).forEach(r => (days[r.date] = true));
-    return Object.keys(days).sort().map(d => activitySummary(d, workouts, cardio, null));
-  }
-
   root.A = { iso, date, addDays, daysBetween, weekStart, monthStart, monthEnd, inRange, sum, uniq, pct, br, dm, dmy, preset, previous,
     multiplier, volume, sets, totalReps, maxLoad, training, sessions, records, evolution, progression,
-    KEYS, nutrients, totals, byDay, goalFor, nutritionSummary, MET, kcalMin, paceToMin, minToPace,
-    strengthDuration, strengthEnergy, cardioDuration, cardioMET, cardioEnergy, activitySummary, activityRangeSummary };
+    KEYS, nutrients, totals, byDay, goalFor, nutritionSummary };
   if (typeof module !== 'undefined') module.exports = root.A;
 })(typeof window !== 'undefined' ? window : globalThis);

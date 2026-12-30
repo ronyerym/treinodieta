@@ -135,8 +135,6 @@
 
   function render() {
     const d = day(), all = state.db.meals, list = all.filter(r => r.date === d), t = A.totals(list), g = A.goalFor(state.db.goals, d);
-    const activity = A.activitySummary(d, state.db.workouts, state.db.cardio || [], g.weight), activityCard = (title, value, sub) => `<div class="card"><span>${title}</span><b>${value}</b><small>${sub || ''}</small></div>`;
-    $('#f-activity-cards').innerHTML = [activityCard('Gasto musculação', A.br(activity.strengthKcal) + ' kcal'), activityCard('Gasto cardio', A.br(activity.cardioKcal) + ' kcal'), activityCard('Gasto físico registrado', A.br(activity.totalKcal) + ' kcal', `${activity.sessions} sessão(ões) · ${A.br(activity.durationMin, 1)} min`), activityCard('Saldo alimentar', A.br(t.kcal - g.kcal) + ' kcal', 'consumo − meta'), activityCard('Após exercícios registrados', A.br(t.kcal - activity.totalKcal) + ' kcal', 'não é déficit energético total')].join('');
     $('#f-daytitle').textContent = d === today() ? 'Hoje' : A.dmy(d);
     $('#f-cards').innerHTML = A.KEYS.map(k => {
       const p = list.length ? t[k] / g[k] * 100 : 0, diff = g[k] - t[k];

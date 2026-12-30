@@ -67,3 +67,6 @@ body.locked header,body.locked main,body.locked footer{visibility:hidden}
 .keys{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--muted);margin:4px 0}.keys i{display:inline-block;width:16px;border-top:3px solid var(--blue);vertical-align:middle;margin-right:5px}.keys i.k-ref{border-top:2px dashed var(--muted)}.keys i.k-goal{border-top:2px dashed var(--good)}.keys i.k-s2{border-top-color:var(--aqua)}
 @media(max-width:520px){nav{flex-wrap:wrap}nav button[data-page=corpo]{flex-basis:100%}}
 .card em span{display:inline;font-size:inherit;color:var(--muted)}.card em span.good{color:var(--good)}.card em span.bad{color:var(--bad)}
+/* gasto energético */
+.subnav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.subnav button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.mark2{fill:var(--aqua)}h3.first{margin-top:0}

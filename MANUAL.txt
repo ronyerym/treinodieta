@@ -66,3 +66,7 @@ Faça um backup antes. Substitua os arquivos na mesma pasta.
 - Registre uma vez por semana: data, peso, % de gordura e taxa muscular (IMC automático, pode corrigir).
 - Gráficos, cronograma, previsão e relatórios se atualizam a cada registro. Detalhes em ATUALIZACAO-02.txt.
 - Restaurar um backup antigo, sem avaliações, não apaga as avaliações atuais.
+
+GASTO CALÓRICO E CARDIO (Atualização 03)
+Treinamento tem três abas: Musculação, Cardio/corrida e Resumo de gasto. Alimentação mostra o painel de integração do dia.
+Detalhes, fórmulas e passos de publicação: ATUALIZACAO-03.txt. Todo gasto calculado por MET é estimativa.
