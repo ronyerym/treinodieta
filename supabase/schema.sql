@@ -186,7 +186,6 @@ language sql stable security invoker set search_path = public as $$
   when 'goals' then (select jsonb_build_object('id',id,'effective',effective,'kcal',kcal,'prot',protein,'carb',carbs,'fat',fat,'fib',fiber,'freq',freq,'sets',weekly_sets,'weight',weight,'bf',body_fat) from goals where user_id = auth.uid() and id = p_id)
   when 'shortcuts' then (select jsonb_build_object('id',id,'name',name,'meal',meal_type,'time',time,'items',items) from shortcuts where user_id = auth.uid() and id = p_id)
   when 'body' then (select jsonb_build_object('id',id,'date',data_avaliacao,'weight',peso_kg,'bmi',imc,'bf',gordura_percentual,'muscle',taxa_muscular_percentual,'notes',observacoes,'created',client_created) from acompanhamento_corporal where user_id = auth.uid() and id = p_id)
-  when 'cardio' then (select jsonb_build_object('id',id,'date',date,'type',modality,'km',distance_km,'dur',duration_min,'speed',speed_kmh,'effort',effort,'route',route,'notes',notes,'kcal',kcal_manual,'use',use_value,'kcalEst',kcal_estimated,'kcalUsed',kcal_used,'src',kcal_source,'met',met,'kg',weight_kg,'created',client_created) from cardio where user_id = auth.uid() and id = p_id)
   when 'settings' then (select jsonb_build_object('key',key,'value',value) from settings where user_id = auth.uid() and key = p_id)
   end
 $$;
@@ -326,3 +325,4 @@ do $$ begin
     alter publication supabase_realtime add table sync_counter;
   end if;
 end $$;
+
