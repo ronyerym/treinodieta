@@ -74,6 +74,7 @@
       const c = E.cardio(r, opt());
       if (r.date > today() && !confirm('A data está no futuro. Salvar mesmo assim?')) return;
       if (c.diff != null && Math.abs(c.diff) > c.est * 0.5 && !confirm(`O valor manual (${br(c.manual)} kcal) difere mais de 50% da estimativa (${br(c.est)} kcal). Confirma?`)) return;
+      if (editing) Object.assign(r, { route: editing.route ?? null, effort: editing.effort ?? null, notes: editing.notes || '', use: editing.use || 'auto' });
       const rec = Object.assign(r, {
   _v: editing ? editing._v : undefined,
   id: editing ? editing.id : DB.uid(),
