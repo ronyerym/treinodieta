@@ -47,7 +47,7 @@
     shortcuts: r => str(r.id) && str(r.name) && Array.isArray(r.items) && r.items.every(i => str(i.foodId) && isNum(i.qty)),
     settings: r => str(r.key),
     body: r => str(r.id) && isDate(r.date) && isNum(r.weight) && r.weight > 0 && isNum(r.bmi) && isNum(r.bf) && r.bf < 100 && isNum(r.muscle) && r.muscle <= 100,
-    cardio: r => str(r.id) && isDate(r.date) && ['corrida', 'caminhada', 'bicicleta', 'outra'].includes(r.type) && isNum(r.dur) && r.dur > 0 && optNum(r.km) && optNum(r.pace) && optNum(r.kcal) && (r.type === 'outra' || (r.km > 0 && r.pace > 0))
+    cardio: r => str(r.id) && isDate(r.date) && ['corrida', 'caminhada', 'bicicleta', 'outra'].includes(r.type) && isNum(r.dur) && r.dur > 0 && optNum(r.km) && optNum(r.kcal) && (r.type === 'outra' || r.km > 0)
   };
   function validateBackup(obj) {
     if (!obj || obj.app !== 'painel-corpo' || !obj.data) throw new Error('Este arquivo não é um backup deste painel.');

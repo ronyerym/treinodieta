@@ -92,6 +92,7 @@
       <label>Modalidade<select name="type" required><option value="corrida">Corrida</option><option value="caminhada">Caminhada</option><option value="bicicleta">Bicicleta</option><option value="outra">Outra</option></select></label>
       <label>Distância (km)<input name="km" inputmode="decimal" placeholder="5,00" required></label>
       <label>Duração (min)<input name="dur" inputmode="decimal" placeholder="50" required></label>
+      <label>Calorias (kcal)<input name="kcal" inputmode="decimal" placeholder="Opcional"></label>
       <p class="hint" id="c-preview"></p>
       <div class="actions"><button type="submit" class="primary">Salvar atividade</button><button type="button" id="c-cancel" hidden>Cancelar edição</button></div>
     </form>
@@ -100,7 +101,6 @@
   <div class="row"><label class="inline">Evolução por <select id="c-group"><option value="week">Semana</option><option value="month">Mês</option></select></label></div>
   <div class="grid2">
     <section class="panel"><h2>Distância <small>km</small></h2><div id="c-km"></div></section>
-    <section class="panel"><h2>Ritmo médio <small>min/km · menor é mais rápido</small></h2><div id="c-pace"></div></section>
     <section class="panel"><h2>Calorias no cardio <small>kcal</small></h2><div id="c-kcal"></div></section>
   </div>
   <section class="panel"><h2>Histórico de cardio</h2>
@@ -116,7 +116,6 @@
     <section class="panel"><h2>Gasto por dia <small>kcal</small></h2><div id="s-day"></div></section>
     <section class="panel"><h2>Musculação × cardio <small>kcal por semana</small></h2><div id="s-split"></div></section>
     <section class="panel"><h2>Distância por semana <small>km</small></h2><div id="s-km"></div></section>
-    <section class="panel"><h2>Evolução do ritmo <small>min/km, média semanal</small></h2><div id="s-pace"></div></section>
     <section class="panel"><h2>Gasto semanal <small>kcal</small></h2><div id="s-week"></div></section>
     <section class="panel"><h2>Gasto mensal <small>kcal</small></h2><div id="s-month"></div></section>
   </div>

@@ -46,8 +46,8 @@
   function read() {
     const f = form(), t = f.type.value;
     const km = f.km.value.trim() ? num(f.km.value) : null, dur = f.dur.value.trim() ? num(f.dur.value) : null;
-    const pace = km > 0 && dur > 0 ? dur * 60 / km : null;
-    return { date: f.date.value, type: t, km, pace, dur, speed: E.speed(km, dur), kcal: null, use: 'auto', route: null, effort: null, notes: '' };
+    const kcal = f.kcal.value.trim() ? num(f.kcal.value) : null;
+    return { date: f.date.value, type: t, km, dur, speed: E.speed(km, dur), kcal, use: 'auto', route: null, effort: null, notes: '' };
   }
   function preview() {
     const r = read(), c = E.cardio(r, opt()), parts = [];
@@ -57,7 +57,7 @@
     if (c.manual != null) parts.push(`Manual: ${br(c.manual)} kcal`);
     if (c.diff != null) parts.push(`Diferença manual − estimativa: ${signed(c.diff)} kcal`);
     if (c.used != null) parts.push(`No total diário entra: ${br(c.used)} kcal (${c.source})`);
-    $('#c-preview').textContent = parts.join(' · ') || 'Ritmo médio e velocidade serão calculados a partir da distância e da duração.';
+    $('#c-preview').textContent = parts.join(' · ') || 'A velocidade média e a estimativa de gasto serão calculadas a partir da distância, duração e peso de referência.';
   }
   function reset() {
     const f = form(); f.reset(); editing = null; f.date.value = today(); $('#c-cancel').hidden = true; preview();
@@ -70,10 +70,11 @@
       if (!['corrida', 'caminhada', 'bicicleta', 'outra'].includes(r.type)) throw new Error('Modalidade inválida.');
       if (!(r.km > 0 && r.km <= 500)) throw new Error('Informe uma distância entre 0 e 500 km.');
       if (!(r.dur > 0 && r.dur <= 1440)) throw new Error('Informe uma duração entre 0 e 1.440 minutos.');
+      if (r.kcal != null && !(r.kcal > 0 && r.kcal <= 20000)) throw new Error('Informe calorias entre 1 e 20.000 kcal ou deixe o campo vazio.');
       const c = E.cardio(r, opt());
       if (r.date > today() && !confirm('A data está no futuro. Salvar mesmo assim?')) return;
       if (c.diff != null && Math.abs(c.diff) > c.est * 0.5 && !confirm(`O valor manual (${br(c.manual)} kcal) difere mais de 50% da estimativa (${br(c.est)} kcal). Confirma?`)) return;
-  const rec = Object.assign(r, {
+      const rec = Object.assign(r, {
   _v: editing ? editing._v : undefined,
   id: editing ? editing.id : DB.uid(),
   created: editing ? editing.created : Date.now(),
@@ -88,7 +89,6 @@
   // Campos compatíveis com o banco Supabase
   modality: r.type,
   distanceKm: r.km,
-  paceMinKm: r.pace,
   durationMin: r.dur,
   speedKmh: r.speed,
   routeType: r.route,
@@ -107,15 +107,14 @@
   }
   function toForm(r) {
     const f = form(); editing = r; $('#c-cancel').hidden = false;
-    f.date.value = r.date; f.type.value = r.type || r.modality || 'corrida'; f.km.value = commaNum(r.km ?? r.distanceKm); f.dur.value = commaNum(r.dur ?? r.durationMin);
+    f.date.value = r.date; f.type.value = r.type || r.modality || 'corrida'; f.km.value = commaNum(r.km ?? r.distanceKm); f.dur.value = commaNum(r.dur ?? r.durationMin); f.kcal.value = commaNum(r.kcal ?? r.caloriesManual);
     preview(); $('#c-formbox').scrollIntoView({ behavior: 'smooth' });
   }
 
   /* ---------- cardio: indicadores ---------- */
   function totals(list) {
-    const o = opt(), withKm = list.filter(r => r.km > 0 && r.type === 'corrida');
-    const km = A.sum(list, r => r.km), runKm = A.sum(withKm, r => r.km);
-    return { n: list.length, km, runKm, pace: runKm ? A.sum(withKm, r => r.dur) * 60 / runKm : null, dur: A.sum(list, r => r.dur), kcal: A.sum(list, r => E.cardio(r, o).used) };
+    const o = opt();
+    return { n: list.length, km: A.sum(list, r => r.km), dur: A.sum(list, r => r.dur), kcal: A.sum(list, r => E.cardio(r, o).used) };
   }
   const bucket = (mode, d) => (mode === 'month' ? d.slice(0, 7) : A.weekStart(d));
   const label = (mode, k) => (mode === 'month' ? k.slice(5) + '/' + k.slice(2, 4) : A.dm(k));
@@ -129,17 +128,15 @@
     const per = n => totals(all.filter(r => A.inRange(r, A.preset(n, today()))));
     const w = per('semana'), m = per('mes'), y = per('ano'), s = totals(inP);
     $('#c-cards').innerHTML = [
-      card('Distância na semana', br(w.km, 2) + ' km', `corrida: ${br(w.runKm, 2)} km`), card('Distância no mês', br(m.km, 2) + ' km', `corrida: ${br(m.runKm, 2)} km`), card('Distância no ano', br(y.km, 2) + ' km', `corrida: ${br(y.runKm, 2)} km`),
-      card('Ritmo médio de corrida', E.fmtPace(w.pace) + ' /km', `semana · mês: ${E.fmtPace(m.pace)}`),
+      card('Distância na semana', br(w.km, 2) + ' km'), card('Distância no mês', br(m.km, 2) + ' km'), card('Distância no ano', br(y.km, 2) + ' km'),
       card('Duração no período', E.fmtDur(s.dur)), card('Calorias no período', br(s.kcal) + ' kcal'), card('Sessões no período', s.n)
     ].join('');
     const cmp = ['semana', 'mes'].map(n => { const now = A.preset(n, today()), bef = A.previous(n, now); return { n, now, bef, a: totals(all.filter(r => A.inRange(r, now))), b: totals(all.filter(r => A.inRange(r, bef))) }; });
     const line = (t, k, f) => `<tr><td>${t}</td>${cmp.map(c => `<td class="num">${f(c.a[k])}</td><td class="num">${c.b.n ? f(c.b[k]) : '—'}</td>`).join('')}</tr>`;
     $('#c-compare').innerHTML = `<tr><th>Indicador</th>${cmp.map(c => `<th class="num">${c.n === 'semana' ? 'Semana' : 'Mês'} até hoje<br><small>${A.dm(c.now.from)}–${A.dm(c.now.to)}</small></th><th class="num">mesmos dias antes<br><small>${A.dm(c.bef.from)}–${A.dm(c.bef.to)}</small></th>`).join('')}</tr>`
-      + line('Distância (km)', 'km', v => br(v, 2)) + line('Ritmo de corrida (/km)', 'pace', E.fmtPace) + line('Duração', 'dur', E.fmtDur) + line('Calorias (kcal)', 'kcal', v => br(v)) + line('Sessões', 'n', v => br(v));
+      + line('Distância (km)', 'km', v => br(v, 2)) + line('Duração', 'dur', E.fmtDur) + line('Calorias (kcal)', 'kcal', v => br(v)) + line('Sessões', 'n', v => br(v));
     const g = $('#c-group').value;
     Charts.series($('#c-km'), grouped(inP, g, l => totals(l).km), { unit: 'km' });
-    Charts.series($('#c-pace'), grouped(inP, g, l => totals(l).pace), { type: 'line', unit: '/km', fmt: E.fmtPace, zero: false });
     Charts.series($('#c-kcal'), grouped(inP, g, l => totals(l).kcal), { unit: 'kcal' });
 
     const mode = $('#c-fmode').value, ys = A.uniq(all.map(r => r.date.slice(0, 4))).sort().reverse(), sel = $('#c-fyear'), keep = sel.value;
@@ -147,16 +144,16 @@
     $('#c-fday').hidden = mode !== 'day'; $('#c-fmonth').hidden = mode !== 'month'; sel.hidden = mode !== 'year';
     const want = mode === 'day' ? $('#c-fday').value : mode === 'month' ? $('#c-fmonth').value : mode === 'year' ? sel.value : '';
     const list = all.filter(r => !want || r.date.startsWith(want)).reverse(), o = opt();
-    $('#c-table').innerHTML = rows([['Data'], ['Modalidade'], ['Distância', 1], ['Ritmo', 1], ['Duração', 1], ['Calorias', 1], ['Manual', 1], ['Estimativa MET', 1], ['Ações']], list.slice(0, 500).map(r => {
+    $('#c-table').innerHTML = rows([['Data'], ['Modalidade'], ['Distância', 1], ['Duração', 1], ['Calorias', 1], ['Manual', 1], ['Estimativa MET', 1], ['Ações']], list.slice(0, 500).map(r => {
       const c = E.cardio(r, o);
-      return `<tr><td>${A.dmy(r.date)}</td><td>${E.TYPES[r.type]}${r.route ? ` · ${E.ROUTES[r.route]}` : ''}${r.notes ? `<br><small>${esc(r.notes)}</small>` : ''}</td><td class="num">${r.km ? br(r.km, 2) + ' km' : '—'}</td><td class="num">${E.fmtPace(r.pace)}</td><td class="num">${E.fmtDur(r.dur)}</td><td class="num">${br(c.used)}<br><small>${c.source || 'sem valor'}</small></td><td class="num">${br(c.manual)}</td><td class="num">${br(c.est)}</td><td class="num"><button class="small" data-act="edit" data-id="${esc(r.id)}">Editar</button> <button class="small danger" data-act="del" data-id="${esc(r.id)}">Excluir</button></td></tr>`;
+      return `<tr><td>${A.dmy(r.date)}</td><td>${E.TYPES[r.type]}</td><td class="num">${r.km ? br(r.km, 2) + ' km' : '—'}</td><td class="num">${E.fmtDur(r.dur)}</td><td class="num">${br(c.used)}<br><small>${c.source || 'sem valor'}</small></td><td class="num">${br(c.manual)}</td><td class="num">${br(c.est)}</td><td class="num"><button class="small" data-act="edit" data-id="${esc(r.id)}">Editar</button> <button class="small danger" data-act="del" data-id="${esc(r.id)}">Excluir</button></td></tr>`;
     }), 'Nenhuma atividade registrada.');
   }
   function csv() {
     const o = opt();
     if (!state.db.cardio.length) return toast('Não há registros para exportar.', true);
-    Export.download(`cardio-${today()}.csv`, Export.toCSV(['data', 'modalidade', 'distancia_km', 'ritmo_min_km', 'duracao_min', 'velocidade_km_h', 'kcal_manual', 'kcal_estimada', 'kcal_usada', 'fonte', 'percurso', 'intensidade', 'observacoes'],
-      state.db.cardio.map(r => { const c = E.cardio(r, o); return [r.date, r.type, r.km, r.pace ? E.fmtPace(r.pace) : '', r.dur, r.speed, c.manual, c.est == null ? null : Math.round(c.est), c.used == null ? null : Math.round(c.used), c.source, r.route, r.effort, r.notes]; })), 'text/csv;charset=utf-8');
+    Export.download(`cardio-${today()}.csv`, Export.toCSV(['data', 'modalidade', 'distancia_km', 'duracao_min', 'velocidade_km_h', 'calorias_informadas', 'calorias_estimadas', 'calorias_usadas'],
+      state.db.cardio.map(r => { const c = E.cardio(r, o); return [r.date, r.type, r.km, r.dur, r.speed, c.manual, c.est == null ? null : Math.round(c.est), c.used == null ? null : Math.round(c.used)]; })), 'text/csv;charset=utf-8');
   }
 
   /* ---------- resumo de gasto ---------- */
@@ -181,7 +178,6 @@
     days.forEach(d => { const k = A.weekStart(d.date), w = weeks[k] || (weeks[k] = { a: 0, b: 0 }); w.a += d.strength; w.b += d.cardio; });
     Charts.pair($('#s-split'), Object.keys(weeks).sort().map(k => ({ label: A.dm(k), ...weeks[k] })), ['Musculação', 'Cardio'], 'kcal');
     Charts.series($('#s-km'), by('week', l => A.sum(l, d => d.km)), { unit: 'km' });
-    Charts.series($('#s-pace'), grouped(state.db.cardio.filter(r => A.inRange(r, p)), 'week', l => totals(l).pace), { type: 'line', unit: '/km', fmt: E.fmtPace, zero: false });
     Charts.series($('#s-week'), by('week', l => A.sum(l, d => d.total)), { unit: 'kcal' });
     Charts.series($('#s-month'), by('month', l => A.sum(l, d => d.total)), { unit: 'kcal' });
     const food = Object.fromEntries(A.byDay(state.db.meals.filter(r => A.inRange(r, p))).map(d => [d.date, d.kcal]));

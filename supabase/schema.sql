@@ -141,6 +141,7 @@ create table if not exists cardio (
   user_id uuid not null references auth.users(id) on delete cascade, id text not null,
   date date not null, modality text not null check (modality in ('corrida','caminhada','bicicleta','outra')),
   distance_km numeric check (distance_km > 0 and distance_km <= 500),
+  -- coluna legada: preservada apenas para não apagar dados antigos; o painel não a utiliza
   pace_s_km numeric check (pace_s_km > 0 and pace_s_km <= 6000),
   duration_min numeric not null check (duration_min > 0 and duration_min <= 1440),
   speed_kmh numeric, effort text check (effort in ('leve','moderado','vigoroso')),
@@ -150,8 +151,10 @@ create table if not exists cardio (
   met numeric, weight_kg numeric, client_created bigint not null default 0,
   created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
   primary key (user_id, id),
-  check (modality = 'outra' or (distance_km is not null and pace_s_km is not null))
+  constraint cardio_modality_distance_check check (modality = 'outra' or distance_km is not null)
 );
+-- Migração de instalações anteriores: a regra antiga exigia pace para algumas modalidades.
+alter table if exists cardio drop constraint if exists cardio_check;
 create index if not exists cardio_date on cardio (user_id, date);
 
 -- ========== Row Level Security: cada usuário só acessa o que é dele ==========
@@ -183,7 +186,7 @@ language sql stable security invoker set search_path = public as $$
   when 'goals' then (select jsonb_build_object('id',id,'effective',effective,'kcal',kcal,'prot',protein,'carb',carbs,'fat',fat,'fib',fiber,'freq',freq,'sets',weekly_sets,'weight',weight,'bf',body_fat) from goals where user_id = auth.uid() and id = p_id)
   when 'shortcuts' then (select jsonb_build_object('id',id,'name',name,'meal',meal_type,'time',time,'items',items) from shortcuts where user_id = auth.uid() and id = p_id)
   when 'body' then (select jsonb_build_object('id',id,'date',data_avaliacao,'weight',peso_kg,'bmi',imc,'bf',gordura_percentual,'muscle',taxa_muscular_percentual,'notes',observacoes,'created',client_created) from acompanhamento_corporal where user_id = auth.uid() and id = p_id)
-  when 'cardio' then (select jsonb_build_object('id',id,'date',date,'type',modality,'km',distance_km,'pace',pace_s_km,'dur',duration_min,'speed',speed_kmh,'effort',effort,'route',route,'notes',notes,'kcal',kcal_manual,'use',use_value,'kcalEst',kcal_estimated,'kcalUsed',kcal_used,'src',kcal_source,'met',met,'kg',weight_kg,'created',client_created) from cardio where user_id = auth.uid() and id = p_id)
+  when 'cardio' then (select jsonb_build_object('id',id,'date',date,'type',modality,'km',distance_km,'dur',duration_min,'speed',speed_kmh,'effort',effort,'route',route,'notes',notes,'kcal',kcal_manual,'use',use_value,'kcalEst',kcal_estimated,'kcalUsed',kcal_used,'src',kcal_source,'met',met,'kg',weight_kg,'created',client_created) from cardio where user_id = auth.uid() and id = p_id)
   when 'settings' then (select jsonb_build_object('key',key,'value',value) from settings where user_id = auth.uid() and key = p_id)
   end
 $$;
@@ -246,9 +249,9 @@ begin
     values (u,p_id,(d->>'date')::date,(d->>'weight')::numeric,(d->>'bmi')::numeric,(d->>'bf')::numeric,(d->>'muscle')::numeric,d->>'notes',coalesce((d->>'created')::bigint,0))
     on conflict (user_id,id) do update set data_avaliacao=excluded.data_avaliacao, peso_kg=excluded.peso_kg, imc=excluded.imc, gordura_percentual=excluded.gordura_percentual, taxa_muscular_percentual=excluded.taxa_muscular_percentual, observacoes=excluded.observacoes, updated_at=now();
   elsif p_store = 'cardio' then
-    insert into cardio (user_id,id,date,modality,distance_km,pace_s_km,duration_min,speed_kmh,effort,route,notes,kcal_manual,use_value,kcal_estimated,kcal_used,kcal_source,met,weight_kg,client_created)
-    values (u,p_id,(d->>'date')::date,d->>'type',(d->>'km')::numeric,(d->>'pace')::numeric,(d->>'dur')::numeric,(d->>'speed')::numeric,d->>'effort',d->>'route',d->>'notes',(d->>'kcal')::numeric,coalesce(d->>'use','auto'),(d->>'kcalEst')::numeric,(d->>'kcalUsed')::numeric,d->>'src',(d->>'met')::numeric,(d->>'kg')::numeric,coalesce((d->>'created')::bigint,0))
-    on conflict (user_id,id) do update set date=excluded.date, modality=excluded.modality, distance_km=excluded.distance_km, pace_s_km=excluded.pace_s_km, duration_min=excluded.duration_min, speed_kmh=excluded.speed_kmh, effort=excluded.effort, route=excluded.route, notes=excluded.notes, kcal_manual=excluded.kcal_manual, use_value=excluded.use_value, kcal_estimated=excluded.kcal_estimated, kcal_used=excluded.kcal_used, kcal_source=excluded.kcal_source, met=excluded.met, weight_kg=excluded.weight_kg, updated_at=now();
+    insert into cardio (user_id,id,date,modality,distance_km,duration_min,speed_kmh,effort,route,notes,kcal_manual,use_value,kcal_estimated,kcal_used,kcal_source,met,weight_kg,client_created)
+    values (u,p_id,(d->>'date')::date,d->>'type',(d->>'km')::numeric,(d->>'dur')::numeric,(d->>'speed')::numeric,d->>'effort',d->>'route',d->>'notes',(d->>'kcal')::numeric,coalesce(d->>'use','auto'),(d->>'kcalEst')::numeric,(d->>'kcalUsed')::numeric,d->>'src',(d->>'met')::numeric,(d->>'kg')::numeric,coalesce((d->>'created')::bigint,0))
+    on conflict (user_id,id) do update set date=excluded.date, modality=excluded.modality, distance_km=excluded.distance_km, duration_min=excluded.duration_min, speed_kmh=excluded.speed_kmh, effort=excluded.effort, route=excluded.route, notes=excluded.notes, kcal_manual=excluded.kcal_manual, use_value=excluded.use_value, kcal_estimated=excluded.kcal_estimated, kcal_used=excluded.kcal_used, kcal_source=excluded.kcal_source, met=excluded.met, weight_kg=excluded.weight_kg, updated_at=now();
   elsif p_store = 'settings' then
     insert into settings (user_id,key,value) values (u,p_id,d->'value')
     on conflict (user_id,key) do update set value=excluded.value, updated_at=now();

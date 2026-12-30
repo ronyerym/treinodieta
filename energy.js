@@ -67,14 +67,7 @@
   }
 
   /* ---------- CARDIO ---------- */
-  const parsePace = s => {
-    const m = /^\s*(\d{1,2}):([0-5]\d)\s*$/.exec(String(s));
-    const v = m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
-    return v > 0 ? v : NaN;
-  };
-  const fmtPace = sec => { if (!(sec > 0)) return '—'; const t = Math.round(sec); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
   const fmtDur = min => { if (!(min > 0)) return '—'; const t = Math.round(min * 60), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + 'h ' : '') + String(m).padStart(h ? 2 : 1, '0') + 'min' + (s ? ' ' + String(s).padStart(2, '0') + 's' : ''); };
-  const duration = (km, pace) => km * pace / 60;
   const speed = (km, min) => (km > 0 && min > 0 ? km / (min / 60) : null);
   function cardioMet(type, kmh) {
     const bands = BANDS[type];
@@ -129,6 +122,6 @@
     return xx && yy ? xy / Math.sqrt(xx * yy) : null;
   }
 
-  root.Energy = { DEF, EFFORTS, TYPES, ROUTES, STRENGTH, BANDS, kcal, params, weightOn, estimateMinutes, strengthMet, strength, parsePace, fmtPace, fmtDur, duration, speed, cardioMet, cardio, daily, tdee, pearson };
+  root.Energy = { DEF, EFFORTS, TYPES, ROUTES, STRENGTH, BANDS, kcal, params, weightOn, estimateMinutes, strengthMet, strength, fmtDur, speed, cardioMet, cardio, daily, tdee, pearson };
   if (typeof module !== 'undefined') module.exports = root.Energy;
 })(typeof window !== 'undefined' ? window : globalThis);
