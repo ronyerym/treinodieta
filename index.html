@@ -89,15 +89,9 @@
     <h2>Registrar cardio / corrida</h2>
     <form id="c-form" autocomplete="off" novalidate>
       <label>Data<input type="date" name="date"></label>
-      <label>Modalidade<select name="type"><option value="corrida">Corrida</option><option value="caminhada">Caminhada</option><option value="bicicleta">Bicicleta</option><option value="outra">Outra</option></select></label>
-      <label>Distância (km)<input name="km" inputmode="decimal" placeholder="5,00"></label>
-      <label>Ritmo médio (min:seg/km)<input name="pace" placeholder="06:30" inputmode="numeric"></label>
-      <label>Duração (min)<input name="dur" inputmode="decimal"></label>
-      <label>Calorias gastas (manual, kcal)<input name="kcal" inputmode="decimal"></label>
-      <label>Usar no total diário<select name="use"><option value="auto">Manual, se preenchido</option><option value="estimate">Estimativa MET</option></select></label>
-      <label>Percurso<select name="route"><option value="">—</option><option value="rua">Rua</option><option value="esteira">Esteira</option><option value="pista">Pista</option><option value="outro">Outro</option></select></label>
-      <label>Intensidade percebida<select name="effort"><option value="">—</option><option value="leve">Leve</option><option value="moderado">Moderado</option><option value="vigoroso">Vigoroso</option></select></label>
-      <label class="wide">Observações<input name="notes" maxlength="300"></label>
+      <label>Modalidade<select name="type" required><option value="corrida">Corrida</option><option value="caminhada">Caminhada</option><option value="bicicleta">Bicicleta</option><option value="outra">Outra</option></select></label>
+      <label>Distância (km)<input name="km" inputmode="decimal" placeholder="5,00" required></label>
+      <label>Duração (min)<input name="dur" inputmode="decimal" placeholder="50" required></label>
       <p class="hint" id="c-preview"></p>
       <div class="actions"><button type="submit" class="primary">Salvar atividade</button><button type="button" id="c-cancel" hidden>Cancelar edição</button></div>
     </form>

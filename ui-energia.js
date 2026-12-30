@@ -45,22 +45,19 @@
   /* ---------- cardio: formulário ---------- */
   function read() {
     const f = form(), t = f.type.value;
-    const km = f.km.value.trim() ? num(f.km.value) : null, pace = f.pace.value.trim() ? E.parsePace(f.pace.value) : null;
-    const auto = km > 0 && pace > 0;
-    f.dur.readOnly = auto || t !== 'outra';
-    if (auto) f.dur.value = commaNum(E.duration(km, pace)); else if (t !== 'outra') f.dur.value = '';
-    const dur = auto ? E.duration(km, pace) : f.dur.value.trim() ? num(f.dur.value) : null;
-    return { date: f.date.value, type: t, km, pace, dur, speed: E.speed(km, dur), kcal: f.kcal.value.trim() ? num(f.kcal.value) : null, use: f.use.value, route: f.route.value || null, effort: f.effort.value || null, notes: f.notes.value.trim() };
+    const km = f.km.value.trim() ? num(f.km.value) : null, dur = f.dur.value.trim() ? num(f.dur.value) : null;
+    const pace = km > 0 && dur > 0 ? dur * 60 / km : null;
+    return { date: f.date.value, type: t, km, pace, dur, speed: E.speed(km, dur), kcal: null, use: 'auto', route: null, effort: null, notes: '' };
   }
   function preview() {
     const r = read(), c = E.cardio(r, opt()), parts = [];
     if (r.dur > 0) parts.push(`Duração ${E.fmtDur(r.dur)}${r.speed ? ` · velocidade ${br(r.speed, 2)} km/h` : ''}`);
     if (c.est != null) parts.push(`Estimativa MET: ${br(c.est)} kcal (MET ${br(c.met, 1)}, código ${c.code}${c.exact ? '' : ', faixa mais próxima'}; peso ${br(c.kg, 1)} kg${c.weightFrom ? ' de ' + A.dmy(c.weightFrom) : ' de referência'}; confiança ${c.confidence})`);
-    else if (r.type === 'outra') parts.push('“Outra” não tem valor MET definido: informe as calorias manualmente');
+    else if (r.type === 'outra') parts.push('“Outra” não tem valor MET definido; a atividade será registrada sem estimativa de calorias.');
     if (c.manual != null) parts.push(`Manual: ${br(c.manual)} kcal`);
     if (c.diff != null) parts.push(`Diferença manual − estimativa: ${signed(c.diff)} kcal`);
     if (c.used != null) parts.push(`No total diário entra: ${br(c.used)} kcal (${c.source})`);
-    $('#c-preview').textContent = parts.join(' · ') || 'Duração e velocidade são calculadas a partir da distância e do ritmo (min:seg por km).';
+    $('#c-preview').textContent = parts.join(' · ') || 'Ritmo médio e velocidade serão calculados a partir da distância e da duração.';
   }
   function reset() {
     const f = form(); f.reset(); editing = null; f.date.value = today(); $('#c-cancel').hidden = true; preview();
@@ -70,13 +67,9 @@
     const r = read();
     try {
       if (!r.date) throw new Error('Informe a data.');
-      if (r.type !== 'outra') {
-        if (!(r.km > 0 && r.km <= 500)) throw new Error('Informe a distância em km.');
-        if (!(r.pace > 0 && r.pace <= 6000)) throw new Error('Informe o ritmo no formato min:seg, por exemplo 06:30.');
-      } else if (r.km !== null && !(r.km > 0 && r.km <= 500)) throw new Error('Distância inválida.');
-      if (r.pace !== null && !(r.pace > 0)) throw new Error('Ritmo inválido. Use min:seg.');
-      if (!(r.dur > 0 && r.dur <= 1440)) throw new Error('Duração inválida.');
-      if (r.kcal !== null && !(r.kcal > 0 && r.kcal <= 20000)) throw new Error('Calorias inválidas.');
+      if (!['corrida', 'caminhada', 'bicicleta', 'outra'].includes(r.type)) throw new Error('Modalidade inválida.');
+      if (!(r.km > 0 && r.km <= 500)) throw new Error('Informe uma distância entre 0 e 500 km.');
+      if (!(r.dur > 0 && r.dur <= 1440)) throw new Error('Informe uma duração entre 0 e 1.440 minutos.');
       const c = E.cardio(r, opt());
       if (r.date > today() && !confirm('A data está no futuro. Salvar mesmo assim?')) return;
       if (c.diff != null && Math.abs(c.diff) > c.est * 0.5 && !confirm(`O valor manual (${br(c.manual)} kcal) difere mais de 50% da estimativa (${br(c.est)} kcal). Confirma?`)) return;
@@ -107,16 +100,14 @@
   energyMethod: null,
   energyConfidence: c.confidence || null,
   weightUsed: c.kg || null
-});
->>>>>>> 04e5ed42114eb6601d35104dae339f993e53cbb8
+  });
       if (!editing && state.db.cardio.some(x => x.date === rec.date && x.type === rec.type && x.km === rec.km && x.dur === rec.dur) && !confirm('Já existe uma atividade idêntica nesta data. Salvar outra?')) return;
       if (await save('cardio', rec, editing ? 'Atividade atualizada.' : 'Atividade salva.')) reset();
     } catch (e) { toast(e.message, true); }
   }
   function toForm(r) {
     const f = form(); editing = r; $('#c-cancel').hidden = false;
-    f.date.value = r.date; f.type.value = r.type; f.km.value = commaNum(r.km); f.pace.value = r.pace ? E.fmtPace(r.pace) : ''; f.dur.value = commaNum(r.dur);
-    f.kcal.value = commaNum(r.kcal); f.use.value = r.use || 'auto'; f.route.value = r.route || ''; f.effort.value = r.effort || ''; f.notes.value = r.notes || '';
+    f.date.value = r.date; f.type.value = r.type || r.modality || 'corrida'; f.km.value = commaNum(r.km ?? r.distanceKm); f.dur.value = commaNum(r.dur ?? r.durationMin);
     preview(); $('#c-formbox').scrollIntoView({ behavior: 'smooth' });
   }
 
