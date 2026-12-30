@@ -15,14 +15,14 @@ create table if not exists sync_counter (
 -- uma linha por registro: versão (concorrência), ordem da mudança e exclusões
 create table if not exists sync_state (
   user_id uuid not null references auth.users(id) on delete cascade,
-  store text not null check (store in ('exercises','workouts','foods','meals','goals','shortcuts','settings','body')),
+  store text not null check (store in ('exercises','workouts','cardio','foods','meals','goals','shortcuts','settings','body')),
   rec_id text not null, version bigint not null, seq bigint not null,
   deleted boolean not null default false, last_op text, updated_at timestamptz not null default now(),
   primary key (user_id, store, rec_id)
 );
 -- bancos criados antes do acompanhamento corporal: atualiza a lista de coleções aceitas (não apaga nada)
 alter table sync_state drop constraint if exists sync_state_store_check;
-alter table sync_state add constraint sync_state_store_check check (store in ('exercises','workouts','foods','meals','goals','shortcuts','settings','body'));
+alter table sync_state add constraint sync_state_store_check check (store in ('exercises','workouts','cardio','foods','meals','goals','shortcuts','settings','body'));
 create index if not exists sync_state_seq on sync_state (user_id, seq);
 -- versões substituídas ou excluídas (permite recuperar dados)
 create table if not exists sync_history (
@@ -56,12 +56,36 @@ create table if not exists training_entries (
   user_id uuid not null references auth.users(id) on delete cascade, id text not null,
   training_id uuid not null, exercise_id text not null, name text not null, muscle_group text not null,
   mult numeric not null check (mult > 0), unilateral boolean not null default false, measure text not null default 'reps',
-  rir numeric check (rir between 0 and 10), notes text, client_created bigint not null default 0,
+  rir numeric check (rir between 0 and 10), notes text, duration_min numeric check (duration_min >= 0),
+  rest_sec numeric check (rest_sec >= 0), intensity text, calories_estimated numeric check (calories_estimated >= 0),
+  energy_method text, energy_confidence text, weight_used numeric check (weight_used > 0), client_created bigint not null default 0,
   created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
   primary key (user_id, id),
   foreign key (user_id, training_id) references trainings (user_id, id) on delete cascade
 );
 create index if not exists training_entries_training on training_entries (user_id, training_id);
+
+-- Atualização não destrutiva: parâmetros de estimativa energética da musculação
+alter table training_entries add column if not exists duration_min numeric check (duration_min >= 0);
+alter table training_entries add column if not exists rest_sec numeric check (rest_sec >= 0);
+alter table training_entries add column if not exists intensity text;
+alter table training_entries add column if not exists calories_estimated numeric check (calories_estimated >= 0);
+alter table training_entries add column if not exists energy_method text;
+alter table training_entries add column if not exists energy_confidence text;
+alter table training_entries add column if not exists weight_used numeric check (weight_used > 0);
+
+-- ========== Cardio / corrida ==========
+create table if not exists cardio (
+  user_id uuid not null references auth.users(id) on delete cascade, id text not null,
+  date date not null, modality text not null, distance_km numeric not null check (distance_km > 0),
+  pace_min_km text, duration_min numeric not null check (duration_min > 0), speed_kmh numeric check (speed_kmh >= 0),
+  route_type text, intensity text, calories_manual numeric check (calories_manual >= 0),
+  calories_estimated numeric check (calories_estimated >= 0), calories_used numeric check (calories_used >= 0),
+  calorie_source text, energy_method text, energy_confidence text, weight_used numeric check (weight_used > 0),
+  notes text, client_created bigint not null default 0, created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+create index if not exists cardio_date on cardio (user_id, date);
 create table if not exists sets (
   user_id uuid not null references auth.users(id) on delete cascade, entry_id text not null,
   set_number int not null check (set_number between 1 and 30),
@@ -135,7 +159,7 @@ create index if not exists acompanhamento_corporal_data on acompanhamento_corpor
 do $$
 declare t text;
 begin
-  foreach t in array array['profiles','sync_counter','sync_state','sync_history','exercises','trainings','training_entries','sets','foods','meals','meal_items','goals','shortcuts','settings','acompanhamento_corporal'] loop
+  foreach t in array array['profiles','sync_counter','sync_state','sync_history','exercises','trainings','training_entries','sets','cardio','foods','meals','meal_items','goals','shortcuts','settings','acompanhamento_corporal'] loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists owner_only on %I', t);
     execute format('create policy owner_only on %I for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()))', t);
@@ -149,10 +173,11 @@ create or replace function record_json(p_store text, p_id text) returns jsonb
 language sql stable security invoker set search_path = public as $$
   select case p_store
   when 'exercises' then (select jsonb_build_object('id',id,'name',name,'group',muscle_group,'secondary',secondary,'type',type,'equipment',equipment,'implements',implements,'unilateral',unilateral,'measure',measure,'notes',notes) from exercises where user_id = auth.uid() and id = p_id)
-  when 'workouts' then (select jsonb_build_object('id',e.id,'date',t.date,'workout',t.workout_type,'exerciseId',e.exercise_id,'name',e.name,'group',e.muscle_group,'mult',e.mult,'unilateral',e.unilateral,'measure',e.measure,'rir',e.rir,'notes',e.notes,'created',e.client_created,
+  when 'workouts' then (select jsonb_build_object('id',e.id,'date',t.date,'workout',t.workout_type,'exerciseId',e.exercise_id,'name',e.name,'group',e.muscle_group,'mult',e.mult,'unilateral',e.unilateral,'measure',e.measure,'rir',e.rir,'notes',e.notes,'durationMin',e.duration_min,'restSec',e.rest_sec,'intensity',e.intensity,'caloriesEstimated',e.calories_estimated,'energyMethod',e.energy_method,'energyConfidence',e.energy_confidence,'weightUsed',e.weight_used,'created',e.client_created,
       'loads',(select jsonb_agg(load_kg order by set_number) from sets s where s.user_id = e.user_id and s.entry_id = e.id),
       'reps',(select jsonb_agg(reps order by set_number) from sets s where s.user_id = e.user_id and s.entry_id = e.id))
     from training_entries e join trainings t on t.user_id = e.user_id and t.id = e.training_id where e.user_id = auth.uid() and e.id = p_id)
+  when 'cardio' then (select jsonb_build_object('id',id,'date',date,'modality',modality,'distanceKm',distance_km,'paceMinKm',pace_min_km,'durationMin',duration_min,'speedKmh',speed_kmh,'routeType',route_type,'intensity',intensity,'caloriesManual',calories_manual,'caloriesEstimated',calories_estimated,'caloriesUsed',calories_used,'calorieSource',calorie_source,'energyMethod',energy_method,'energyConfidence',energy_confidence,'weightUsed',weight_used,'notes',notes,'created',client_created) from cardio where user_id = auth.uid() and id = p_id)
   when 'foods' then (select jsonb_build_object('id',id,'name',name,'prep',prep,'unit',unit,'ref',ref,'unitG',unit_g,'kcal',kcal,'prot',protein,'carb',carbs,'fat',fat,'fib',fiber,'source',source,'estimate',estimate) from foods where user_id = auth.uid() and id = p_id)
   when 'meals' then (select jsonb_build_object('id',i.id,'date',m.date,'time',m.time,'meal',m.meal_type,'foodId',i.food_id,'name',i.name,'qty',i.qty,'unit',i.unit,'notes',i.notes,'created',i.client_created,
       'n',jsonb_build_object('kcal',i.kcal,'prot',i.protein,'carb',i.carbs,'fat',i.fat,'fib',i.fiber))
@@ -173,6 +198,7 @@ begin
     case p_store
       when 'exercises' then delete from exercises where user_id = u and id = p_id;
       when 'workouts' then delete from training_entries where user_id = u and id = p_id;
+      when 'cardio' then delete from cardio where user_id = u and id = p_id;
       when 'foods' then delete from foods where user_id = u and id = p_id;
       when 'meals' then delete from meal_items where user_id = u and id = p_id;
       when 'goals' then delete from goals where user_id = u and id = p_id;
@@ -188,9 +214,9 @@ begin
     if jsonb_array_length(d->'reps') <> jsonb_array_length(d->'loads') or jsonb_array_length(d->'reps') = 0 then raise exception 'séries inválidas'; end if;
     insert into trainings (user_id,date,workout_type) values (u,(d->>'date')::date,d->>'workout')
       on conflict (user_id,date,workout_type) do update set updated_at=now() returning id into parent;
-    insert into training_entries (user_id,id,training_id,exercise_id,name,muscle_group,mult,unilateral,measure,rir,notes,client_created)
-    values (u,p_id,parent,d->>'exerciseId',d->>'name',d->>'group',(d->>'mult')::numeric,coalesce((d->>'unilateral')::boolean,false),coalesce(d->>'measure','reps'),(d->>'rir')::numeric,d->>'notes',coalesce((d->>'created')::bigint,0))
-    on conflict (user_id,id) do update set training_id=excluded.training_id, exercise_id=excluded.exercise_id, name=excluded.name, muscle_group=excluded.muscle_group, mult=excluded.mult, unilateral=excluded.unilateral, measure=excluded.measure, rir=excluded.rir, notes=excluded.notes, updated_at=now();
+    insert into training_entries (user_id,id,training_id,exercise_id,name,muscle_group,mult,unilateral,measure,rir,notes,duration_min,rest_sec,intensity,calories_estimated,energy_method,energy_confidence,weight_used,client_created)
+    values (u,p_id,parent,d->>'exerciseId',d->>'name',d->>'group',(d->>'mult')::numeric,coalesce((d->>'unilateral')::boolean,false),coalesce(d->>'measure','reps'),(d->>'rir')::numeric,d->>'notes',(d->>'durationMin')::numeric,(d->>'restSec')::numeric,d->>'intensity',(d->>'caloriesEstimated')::numeric,d->>'energyMethod',d->>'energyConfidence',(d->>'weightUsed')::numeric,coalesce((d->>'created')::bigint,0))
+    on conflict (user_id,id) do update set training_id=excluded.training_id, exercise_id=excluded.exercise_id, name=excluded.name, muscle_group=excluded.muscle_group, mult=excluded.mult, unilateral=excluded.unilateral, measure=excluded.measure, rir=excluded.rir, notes=excluded.notes, duration_min=excluded.duration_min, rest_sec=excluded.rest_sec, intensity=excluded.intensity, calories_estimated=excluded.calories_estimated, energy_method=excluded.energy_method, energy_confidence=excluded.energy_confidence, weight_used=excluded.weight_used, updated_at=now();
     delete from sets where user_id = u and entry_id = p_id;
     for i in 0 .. jsonb_array_length(d->'reps') - 1 loop
       insert into sets values (u,p_id,i+1,(d->'loads'->>i)::numeric,(d->'reps'->>i)::int);
@@ -199,6 +225,10 @@ begin
     insert into foods (user_id,id,name,prep,unit,ref,unit_g,kcal,protein,carbs,fat,fiber,source,estimate)
     values (u,p_id,d->>'name',d->>'prep',d->>'unit',(d->>'ref')::numeric,(d->>'unitG')::numeric,(d->>'kcal')::numeric,(d->>'prot')::numeric,(d->>'carb')::numeric,(d->>'fat')::numeric,(d->>'fib')::numeric,d->>'source',coalesce((d->>'estimate')::boolean,false))
     on conflict (user_id,id) do update set name=excluded.name, prep=excluded.prep, unit=excluded.unit, ref=excluded.ref, unit_g=excluded.unit_g, kcal=excluded.kcal, protein=excluded.protein, carbs=excluded.carbs, fat=excluded.fat, fiber=excluded.fiber, source=excluded.source, estimate=excluded.estimate, updated_at=now();
+  elsif p_store = 'cardio' then
+    insert into cardio (user_id,id,date,modality,distance_km,pace_min_km,duration_min,speed_kmh,route_type,intensity,calories_manual,calories_estimated,calories_used,calorie_source,energy_method,energy_confidence,weight_used,notes,client_created)
+    values (u,p_id,(d->>'date')::date,d->>'modality',(d->>'distanceKm')::numeric,d->>'paceMinKm',(d->>'durationMin')::numeric,(d->>'speedKmh')::numeric,d->>'routeType',d->>'intensity',(d->>'caloriesManual')::numeric,(d->>'caloriesEstimated')::numeric,(d->>'caloriesUsed')::numeric,d->>'calorieSource',d->>'energyMethod',d->>'energyConfidence',(d->>'weightUsed')::numeric,d->>'notes',coalesce((d->>'created')::bigint,0))
+    on conflict (user_id,id) do update set date=excluded.date, modality=excluded.modality, distance_km=excluded.distance_km, pace_min_km=excluded.pace_min_km, duration_min=excluded.duration_min, speed_kmh=excluded.speed_kmh, route_type=excluded.route_type, intensity=excluded.intensity, calories_manual=excluded.calories_manual, calories_estimated=excluded.calories_estimated, calories_used=excluded.calories_used, calorie_source=excluded.calorie_source, energy_method=excluded.energy_method, energy_confidence=excluded.energy_confidence, weight_used=excluded.weight_used, notes=excluded.notes, updated_at=now();
   elsif p_store = 'meals' then
     insert into meals (user_id,date,time,meal_type) values (u,(d->>'date')::date,d->>'time',d->>'meal')
       on conflict (user_id,date,meal_type,time) do update set updated_at=now() returning id into parent;

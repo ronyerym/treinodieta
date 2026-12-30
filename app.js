@@ -126,7 +126,7 @@
     <details><summary>Histórico de metas</summary><div class="scroll"><table><tr><th>Desde</th><th>kcal</th><th>P</th><th>C</th><th>G</th><th>Fibra</th><th>Treinos</th><th>Peso</th><th>% gord.</th></tr>${hist.map(h => `<tr><td>${A.dmy(h.effective)}</td>${['kcal', 'prot', 'carb', 'fat', 'fib', 'freq', 'weight', 'bf'].map(k => `<td>${A.br(h[k], 1)}</td>`).join('')}</tr>`).join('')}</table></div></details>
     <h3>Refeições esperadas por dia</h3><div class="row">${SEED.MEALS.map(m => `<label class="inline"><input type="checkbox" data-meal="${esc(m)}" ${expected.includes(m) ? 'checked' : ''}>${esc(m)}</label>`).join('')}</div>
     <h3>Backup completo</h3><div class="row"><button data-a="backup" class="primary">Fazer backup (JSON)</button><button data-a="restore">Restaurar backup</button></div>
-    <h3>Planilhas (CSV)</h3><div class="row"><button data-a="csvT">Exportar treinos</button><button data-a="csvF">Exportar alimentação</button><button data-a="impT">Importar treinos</button><button data-a="impF">Importar alimentação</button></div>
+    <h3>Planilhas (CSV)</h3><div class="row"><button data-a="csvT">Exportar treinos</button><button data-a="csvC">Exportar cardio</button><button data-a="csvF">Exportar alimentação</button><button data-a="impT">Importar treinos</button><button data-a="impF">Importar alimentação</button></div>
     <p><button data-a="close">Fechar</button></p>`;
     d.querySelector('#goalform').onsubmit = async e => {
       e.preventDefault();
@@ -139,7 +139,7 @@
       if (await save('goals', rec, 'Metas salvas. O histórico anterior foi preservado.')) d.close();
     };
     d.querySelectorAll('[data-meal]').forEach(c => c.onchange = () => save('settings', { key: 'expectedMeals', value: [...d.querySelectorAll('[data-meal]:checked')].map(x => x.dataset.meal) }));
-    const acts = { close: () => d.close(), backup, restore: () => pick('.json', restore), csvT: () => csv('treinos'), csvF: () => csv('alimentacao'), impT: () => pick('.csv', App.importTraining), impF: () => pick('.csv', App.importFood) };
+    const acts = { close: () => d.close(), backup, restore: () => pick('.json', restore), csvT: () => csv('treinos'), csvC: () => csv('cardio'), csvF: () => csv('alimentacao'), impT: () => pick('.csv', App.importTraining), impF: () => pick('.csv', App.importFood) };
     d.querySelectorAll('[data-a]').forEach(b => b.onclick = acts[b.dataset.a]);
     d.showModal();
   }
@@ -165,10 +165,10 @@
     await DB.writeAll(data, true); await reload(); $('#dlg').close(); render(); toast('Backup restaurado.');
   }
   function csv(kind) {
-    const t = kind === 'treinos';
-    const list = t ? state.db.workouts : state.db.meals;
+    const t = kind === 'treinos', c = kind === 'cardio';
+    const list = t ? state.db.workouts : c ? state.db.cardio : state.db.meals;
     if (!list.length) return toast('Não há registros para exportar.', true);
-    Export.download(`${kind}-${today()}.csv`, Export.toCSV(t ? Export.TRAIN : Export.FOOD, (t ? Export.trainingRows : Export.foodRows)(list)), 'text/csv;charset=utf-8');
+    Export.download(`${kind}-${today()}.csv`, Export.toCSV(t ? Export.TRAIN : c ? Export.CARDIO : Export.FOOD, (t ? Export.trainingRows : c ? Export.cardioRows : Export.foodRows)(list)), 'text/csv;charset=utf-8');
   }
 
   async function start() {

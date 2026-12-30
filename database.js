@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const LEGACY = 'painel-corpo', VERSION = 2;
-  const STORES = ['exercises', 'workouts', 'foods', 'meals', 'goals', 'shortcuts', 'settings', 'body'];
+  const STORES = ['exercises', 'workouts', 'cardio', 'foods', 'meals', 'goals', 'shortcuts', 'settings', 'body'];
   const CORE = STORES.slice(0, 7); // coleções que já existiam na primeira versão
   const SYNC_STORES = ['outbox', 'versions', 'conflicts', 'meta'];
   const SYNCED_SETTINGS = ['expectedMeals', 'bodyProfile'];
