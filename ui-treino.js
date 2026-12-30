@@ -25,6 +25,7 @@
     const f = form(), d = f.date.value || today(), w = f.workout.value;
     f.reset(); editing = null; $('#t-cancel').hidden = true;
     f.date.value = keep ? d : today(); if (keep) f.workout.value = w;
+    f.dur.value = f.rest.value = f.effort.value = '';
     fillLists(); hint();
   }
   // "12/10/8" + séries → listas validadas
@@ -44,25 +45,6 @@
     return Object.assign({ exerciseId: e.id, name: e.name, group: e.group, mult: A.multiplier(e), unilateral: e.unilateral, measure: e.measure }, base);
   }
 
-  let cardioEditing = null;
-  const cardioForm = () => $('#c-form');
-  const profileWeight = day => Number(A.goalFor(state.db.goals, day).weight) || 0;
-  const cnum = v => { const n = num(v); return Number.isFinite(n) ? n : null; };
-  function cardioValues(f) {
-    const distanceKm = cnum(f.distanceKm.value), manual = cnum(f.caloriesManual.value);
-    if (!(distanceKm > 0)) throw new Error('Distância deve ser maior que zero.');
-    let pace = f.paceMinKm.value.trim(), duration = cnum(f.durationMin.value);
-    if (pace && !A.paceToMin(pace)) throw new Error('Ritmo inválido. Use mm:ss, por exemplo 05:30.');
-    if (!(duration > 0) && pace) duration = A.cardioDuration(distanceKm, pace);
-    if (!(duration > 0)) throw new Error('Informe duração ou um ritmo válido.');
-    const speedKmh = distanceKm / (duration / 60), met = A.cardioMET(f.modality.value, speedKmh, f.intensity.value);
-    const estimated = A.kcalMin(met, profileWeight(f.date.value)) * duration;
-    return { date: f.date.value, modality: f.modality.value, distanceKm, paceMinKm: pace || A.minToPace(duration / distanceKm), durationMin: duration, speedKmh, routeType: f.routeType.value, intensity: f.intensity.value, caloriesManual: manual, caloriesEstimated: estimated, caloriesUsed: manual != null ? manual : estimated, calorieSource: f.calorieSource.value.trim(), energyMethod: `Compendium 2024 · MET ${met} · fórmula MET × 3,5 × peso ÷ 200 × duração`, energyConfidence: manual != null ? 'informada' : 'moderada', weightUsed: profileWeight(f.date.value), notes: f.notes.value.trim() };
-  }
-  function previewCardio() { const f = cardioForm(); try { const v = cardioValues(f); $('#c-preview').textContent = `${A.br(v.durationMin, 1)} min · ${A.br(v.speedKmh, 1)} km/h · estimativa ${A.br(v.caloriesEstimated)} kcal${v.caloriesManual != null ? ` · consolidado manual: ${A.br(v.caloriesManual)} kcal` : ''}.`; } catch (_) { $('#c-preview').textContent = 'Informe distância e ritmo (ou duração) para calcular duração, velocidade e estimativa MET.'; } }
-  function resetCardio() { const f = cardioForm(); cardioEditing = null; f.reset(); f.date.value = today(); $('#c-cancel').hidden = true; previewCardio(); }
-  async function submitCardio(ev) { ev.preventDefault(); try { const f = cardioForm(), rec = cardioValues(f); Object.assign(rec, { id: cardioEditing ? cardioEditing.id : DB.uid(), _v: cardioEditing?._v, created: cardioEditing?.created || Date.now() }); await save('cardio', rec, cardioEditing ? 'Cardio atualizado.' : 'Cardio salvo.'); resetCardio(); } catch (e) { toast(e.message, true); } }
-
   async function submit(ev) {
     ev.preventDefault();
     const f = form();
@@ -78,11 +60,14 @@
       const { reps, loads } = parseSets(f.load.value, f.reps.value, f.sets.value);
       const rir = f.rir.value === '' ? null : num(f.rir.value);
       if (rir !== null && !(rir >= 0 && rir <= 10)) throw new Error('RIR deve ficar entre 0 e 10.');
+      const dur = f.dur.value.trim() === '' ? null : num(f.dur.value), rest = f.rest.value === '' ? null : num(f.rest.value);
+      if (dur !== null && !(dur > 0 && dur <= 600)) throw new Error('Tempo do exercício deve ficar entre 0 e 600 minutos.');
+      if (rest !== null && !(Number.isInteger(rest) && rest <= 900)) throw new Error('Descanso deve ser um número inteiro até 900 s.');
       if (f.date.value > today() && !confirm('A data está no futuro. Salvar mesmo assim?')) return;
-      const energy = A.strengthEnergy({ name: e.name, reps, durationMin: cnum(f.durationMin.value), restSec: cnum(f.restSec.value), intensity: f.intensity.value }, profileWeight(f.date.value));
-      let rec = build(e, { _v: editing ? editing._v : undefined, id: editing ? editing.id : DB.uid(), created: editing ? editing.created : Date.now(), date: f.date.value, workout: f.workout.value, loads, reps, rir, durationMin: cnum(f.durationMin.value) || energy.durationMin, restSec: cnum(f.restSec.value), intensity: f.intensity.value, caloriesEstimated: energy.kcal, energyMethod: energy.method, energyConfidence: energy.confidence, weightUsed: profileWeight(f.date.value), notes: f.notes.value.trim() });
+      let rec = build(e, { _v: editing ? editing._v : undefined, id: editing ? editing.id : DB.uid(), created: editing ? editing.created : Date.now(), date: f.date.value, workout: f.workout.value, loads, reps, rir, notes: f.notes.value.trim(), dur, rest, effort: f.effort.value || null });
       // editar sem trocar de exercício preserva a convenção de carga do registro original
       if (editing && editing.exerciseId === e.id) Object.assign(rec, { mult: editing.mult, unilateral: editing.unilateral, measure: editing.measure });
+      rec.est = App.snapshotStrength(rec);
       if (!editing && state.db.workouts.some(r => signature(r) === signature(rec)) && !confirm('Já existe um registro idêntico nesta data. Salvar outro?')) return;
       if (await save('workouts', rec, editing ? 'Registro atualizado.' : 'Exercício salvo.')) { reset(true); f.exercise.focus(); }
     } catch (err) { toast(err.message, true); }
@@ -93,7 +78,8 @@
     f.date.value = asCopy ? today() : r.date; f.workout.value = r.workout; f.group.value = r.group; fillLists();
     f.exercise.value = (exById(r.exerciseId) || r).name;
     f.load.value = A.uniq(r.loads).length === 1 ? String(r.loads[0]).replace('.', ',') : r.loads.map(x => String(x).replace('.', ',')).join('/');
-    f.sets.value = r.reps.length; f.reps.value = r.reps.join('/'); f.rir.value = r.rir ?? ''; f.durationMin.value = r.durationMin || ''; f.restSec.value = r.restSec ?? ''; f.intensity.value = r.intensity || 'moderado'; f.notes.value = r.notes || '';
+    f.sets.value = r.reps.length; f.reps.value = r.reps.join('/'); f.rir.value = r.rir ?? ''; f.notes.value = r.notes || '';
+    f.dur.value = asCopy || r.dur == null ? '' : String(r.dur).replace('.', ','); f.rest.value = r.rest ?? ''; f.effort.value = r.effort || '';
     hint(); $('#t-formbox').scrollIntoView({ behavior: 'smooth' });
   }
   function showPlan(letter) {
@@ -170,17 +156,6 @@
     <p class="hint">Volume de carga, sozinho, não mede hipertrofia. Exercícios com peso corporal contam séries e repetições, mas volume zero.</p>`;
   }
 
-  function renderCardio() {
-    const all = state.db.cardio || [], p = App.range('t'), month = $('#c-month').value, year = $('#c-year').value, rows = all.filter(r => A.inRange(r, p) && (!month || r.date.slice(0, 7) === month) && (!year || r.date.slice(0, 4) === year));
-    const day = A.activitySummary(today(), state.db.workouts, all, profileWeight(today()));
-    const total = rows.reduce((a, r) => ({ kcal: a.kcal + (Number(r.caloriesUsed) || 0), km: a.km + (Number(r.distanceKm) || 0), min: a.min + (Number(r.durationMin) || 0) }), { kcal: 0, km: 0, min: 0 });
-    const card = (t, v, s) => `<div class="card"><span>${t}</span><b>${v}</b><small>${s || ''}</small></div>`;
-    $('#c-cards').innerHTML = [card('Cardio hoje', day.cardio.length, 'sessões'), card('Gasto físico hoje', A.br(day.totalKcal) + ' kcal', 'musculação + cardio'), card('Distância no período', A.br(total.km, 1) + ' km'), card('Tempo no período', A.br(total.min, 1) + ' min'), card('Gasto cardio no período', A.br(total.kcal) + ' kcal', 'manual ou MET')].join('');
-    const byDay = {}; rows.forEach(r => byDay[r.date] = (byDay[r.date] || 0) + (Number(r.caloriesUsed) || 0)); Charts.series($('#c-calories-chart'), Object.keys(byDay).sort().map(k => ({ label: A.dm(k), value: byDay[k] })), { unit: 'kcal' });
-    const byWeek = {}; rows.forEach(r => { const k = A.weekStart(r.date); byWeek[k] = (byWeek[k] || 0) + (Number(r.distanceKm) || 0); }); Charts.series($('#c-distance-chart'), Object.keys(byWeek).sort().map(k => ({ label: A.dm(k), value: byWeek[k] })), { unit: 'km' });
-    $('#c-table').innerHTML = rows.length ? `<tr><th>Data</th><th>Modalidade</th><th class="num">Distância</th><th class="num">Ritmo</th><th class="num">Tempo</th><th class="num">Calorias</th><th>Fonte</th><th>Ações</th></tr>` + rows.slice().sort((a,b) => b.date.localeCompare(a.date)).map(r => `<tr><td>${A.dmy(r.date)}</td><td>${esc(r.modality)}</td><td class="num">${A.br(r.distanceKm, 2)} km</td><td class="num">${esc(r.paceMinKm || '—')}</td><td class="num">${A.br(r.durationMin, 1)} min</td><td class="num">${A.br(r.caloriesUsed)} <small>${r.caloriesManual != null ? '(manual)' : '(MET)'}</small></td><td>${esc(r.calorieSource || 'Estimativa MET')}</td><td class="num"><button class="small" data-cact="edit" data-id="${esc(r.id)}">Editar</button> <button class="small" data-cact="dup" data-id="${esc(r.id)}">Duplicar</button> <button class="small danger" data-cact="del" data-id="${esc(r.id)}">Excluir</button></td></tr>`).join('') : '<tr><td class="empty">Sem registros no período.</td></tr>';
-  }
-
   function render() {
     const all = state.db.workouts, p = App.range('t'), inP = all.filter(r => A.inRange(r, p));
     const wk = A.training(all.filter(r => A.inRange(r, A.preset('semana', today()))));
@@ -224,8 +199,9 @@
     const fex = $('#t-fex'), fg = $('#t-fgroup'), a = fex.value, b = fg.value;
     fex.innerHTML = '<option value="">Todos os exercícios</option>' + used.map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join(''); fex.value = used.some(u => u[0] === a) ? a : '';
     fg.innerHTML = '<option value="">Todos os grupos</option>' + SEED.GROUPS.map(g => `<option>${g}</option>`).join(''); fg.value = b;
+    const en = new Map(App.strengthRows(all).map(x => [x.rec.id, x]));
     const rows = inP.filter(r => (!fex.value || r.exerciseId === fex.value) && (!fg.value || r.group === fg.value)).reverse();
-    $('#t-table').innerHTML = rows.length ? `<tr><th>Data</th><th>Treino</th><th>Exercício</th><th class="num">Carga (kg)</th><th class="num">Séries</th><th class="num">Reps</th><th class="num">RIR</th><th class="num">Volume</th><th>Ações</th></tr>` + rows.slice(0, 500).map(r => `<tr><td>${A.dmy(r.date)}</td><td>${esc(r.workout)}</td><td>${esc(r.name)}${r.notes ? `<br><small>${esc(r.notes)}</small>` : ''}</td><td class="num">${loadsText(r)}</td><td class="num">${r.reps.length}</td><td class="num">${r.reps.join('/')}${r.measure === 'seg' ? ' s' : ''}</td><td class="num">${r.rir ?? '—'}</td><td class="num">${A.br(A.volume(r))}</td><td class="num"><button class="small" data-act="edit" data-id="${esc(r.id)}">Editar</button> <button class="small" data-act="dup" data-id="${esc(r.id)}">Duplicar</button> <button class="small danger" data-act="del" data-id="${esc(r.id)}">Excluir</button></td></tr>`).join('') + (rows.length > 500 ? '<tr><td colspan="9">Mostrando 500. Reduza o período.</td></tr>' : '') : '<tr><td class="empty">Sem registros no período.</td></tr>';
+    $('#t-table').innerHTML = rows.length ? `<tr><th>Data</th><th>Treino</th><th>Exercício</th><th class="num">Carga (kg)</th><th class="num">Séries</th><th class="num">Reps</th><th class="num">RIR</th><th class="num">Volume</th><th class="num">Tempo / intensidade</th><th class="num">kcal (est.)</th><th>Ações</th></tr>` + rows.slice(0, 500).map(r => `<tr><td>${A.dmy(r.date)}</td><td>${esc(r.workout)}</td><td>${esc(r.name)}${r.notes ? `<br><small>${esc(r.notes)}</small>` : ''}</td><td class="num">${loadsText(r)}</td><td class="num">${r.reps.length}</td><td class="num">${r.reps.join('/')}${r.measure === 'seg' ? ' s' : ''}</td><td class="num">${r.rir ?? '—'}</td><td class="num">${A.br(A.volume(r))}</td><td class="num">${A.br(en.get(r.id).min, 1)} min<br><small>${en.get(r.id).effort} · ${en.get(r.id).source}</small></td><td class="num" title="MET ${A.br(en.get(r.id).met, 1)} (código ${en.get(r.id).code}: ${en.get(r.id).label}) · peso ${A.br(en.get(r.id).kg, 1)} kg">${A.br(en.get(r.id).kcal)}<br><small>confiança ${en.get(r.id).confidence}</small></td><td class="num"><button class="small" data-act="edit" data-id="${esc(r.id)}">Editar</button> <button class="small" data-act="dup" data-id="${esc(r.id)}">Duplicar</button> <button class="small danger" data-act="del" data-id="${esc(r.id)}">Excluir</button></td></tr>`).join('') + (rows.length > 500 ? '<tr><td colspan="12">Mostrando 500. Reduza o período.</td></tr>' : '') : '<tr><td class="empty">Sem registros no período.</td></tr>';
 
     const prs = A.records(all);
     $('#t-prs').innerHTML = prs.length ? '<tr><th>Exercício</th><th class="num">Maior carga</th><th class="num">Reps nessa carga (soma)</th><th class="num">Data</th></tr>' + prs.map(r => `<tr><td>${esc(r.name)}</td><td class="num">${A.br(r.load, 2)} kg</td><td class="num">${r.reps}${r.measure === 'seg' ? ' s' : ''}</td><td class="num">${A.dmy(r.date)}</td></tr>`).join('') : '<tr><td class="empty">Sem registros.</td></tr>';
@@ -235,7 +211,6 @@
     $('#ex-table').innerHTML = '<tr><th>Exercício</th><th>Grupo</th><th>Secundários</th><th>Tipo</th><th>Equipamento</th><th>Ações</th></tr>' + state.db.exercises.slice().sort((x, y) => x.group.localeCompare(y.group) || x.name.localeCompare(y.name)).map(e => `<tr><td>${esc(e.name)}${e.notes ? `<br><small>${esc(e.notes)}</small>` : ''}</td><td>${esc(e.group)}</td><td>${esc(e.secondary)}</td><td>${esc(e.type)}</td><td>${esc(e.equipment)}</td><td class="num"><button class="small" data-ex="edit" data-id="${esc(e.id)}">Editar</button> <button class="small danger" data-ex="del" data-id="${esc(e.id)}">Excluir</button></td></tr>`).join('');
     fillLists();
     $('#t-analysis').innerHTML = analysis();
-    renderCardio();
   }
 
   App.initTraining = () => {
@@ -246,10 +221,6 @@
     $('#t-plan').querySelectorAll('button').forEach(b => b.onclick = () => showPlan(b.dataset.plan));
     f.group.onchange = () => { f.exercise.value = ''; fillLists(); hint(); };
     f.exercise.onchange = hint; f.onsubmit = submit;
-    cardioForm().date.value = today(); cardioForm().onsubmit = submitCardio;
-    ['distanceKm', 'paceMinKm', 'durationMin', 'intensity', 'modality'].forEach(n => cardioForm()[n].oninput = previewCardio);
-    $('#c-cancel').onclick = resetCardio;
-    const years = A.uniq((state.db.cardio || []).map(r => r.date.slice(0, 4))).sort().reverse(); $('#c-year').innerHTML = '<option value="">Todos</option>' + years.map(y => `<option value="${y}">${y}</option>`).join(''); $('#c-month').onchange = render; $('#c-year').onchange = render;
     $('#t-cancel').onclick = () => reset(false);
     ['#t-volg', '#t-exsel', '#t-fex', '#t-fgroup', '#t-week'].forEach(s => $(s).onchange = render);
     $('#ex-new').onclick = () => exerciseDialog();
@@ -257,11 +228,6 @@
       const b = e.target.closest('[data-act]'); if (!b) return;
       const r = state.db.workouts.find(x => x.id === b.dataset.id);
       if (b.dataset.act === 'del') remove('workouts', r.id, `${r.name} de ${A.dmy(r.date)}`); else toForm(r, b.dataset.act === 'dup');
-    };
-    $('#c-table').onclick = e => {
-      const b = e.target.closest('[data-cact]'); if (!b) return; const r = (state.db.cardio || []).find(x => x.id === b.dataset.id); if (!r) return;
-      if (b.dataset.cact === 'del') remove('cardio', r.id, `o cardio de ${A.dmy(r.date)}`);
-      else { cardioEditing = b.dataset.cact === 'dup' ? null : r; const f = cardioForm(); f.date.value = b.dataset.cact === 'dup' ? today() : r.date; Object.keys(r).forEach(k => { if (f[k]) f[k].value = r[k] ?? ''; }); $('#c-cancel').hidden = !cardioEditing; previewCardio(); $('#c-formbox').scrollIntoView({ behavior: 'smooth' }); }
     };
     $('#ex-table').onclick = e => {
       const b = e.target.closest('[data-ex]'); if (!b) return;

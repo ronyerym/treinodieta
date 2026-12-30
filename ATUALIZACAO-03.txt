@@ -1,0 +1,73 @@
+ATUALIZAÇÃO 03 — Musculação com gasto estimado, cardio/corrida e integração com a alimentação
+
+COMO PUBLICAR (nesta ordem)
+1. No painel publicado: Metas e dados > Fazer backup (JSON).
+2. Supabase > SQL Editor > New query: colar todo o arquivo supabase/schema.sql > Run. Não apaga dados.
+3. GitHub (ronyerym/treinodieta): enviar o conteúdo desta pasta, substituindo os arquivos (inclui energy.js e ui-energia.js, que são novos).
+4. Recarregar o painel no computador e no celular. Aparelho com a versão antiga aberta pode dar erro de sincronização até recarregar.
+Se publicar antes do passo 2, o cardio e os campos novos ficam na fila do aparelho, com aviso, até o banco ser atualizado.
+
+1. DIAGNÓSTICO
+HTML/CSS/JavaScript puro, cache IndexedDB, Supabase (PostgreSQL, login, RLS, sincronização). Páginas: Treinamento, Alimentação, Acompanhamento Corporal. O repositório publicado era igual à Atualização 02.
+
+2. ARQUIVOS
+Novos: energy.js, ui-energia.js, ATUALIZACAO-03.txt.
+Alterados: index.html, database.js, sync.js, app.js, ui-treino.js, analytics.js, charts.js, export.js, cloud.js, styles.css, sw.js, supabase/schema.sql, MANUAL.txt.
+
+3. NOVOS CAMPOS E FUNÇÕES
+- Treinamento dividido em: Musculação, Cardio/corrida, Resumo de gasto calórico.
+- Musculação: tempo (opcional), descanso, intensidade, kcal estimada, método, confiança; duração real por sessão.
+- Cardio: data, modalidade, distância, ritmo, duração e velocidade automáticas, kcal manual e estimada, escolha do valor usado, percurso, intensidade, observações; filtros, edição, exclusão, gráficos, CSV.
+- Alimentação: painel diário com os saldos A, B e C e análise de correlação (90 dias).
+- Filtro "Ano atual". Referências editáveis (idade, sexo, fator de atividade, segundos por repetição, descanso e intensidade padrão).
+
+4. BANCO
+training_entries: + dur_min, rest_s, effort, est (MET, código, peso, minutos, kcal no momento do registro).
+Nova tabela cardio, com RLS por usuário: distância, ritmo, duração, velocidade, kcal manual, estimada, usada, fonte, MET, peso.
+Resumo diário não é gravado: é calculado dos registros originais. Parâmetros corporais continuam na tabela de acompanhamento corporal.
+Os valores "estimada/usada" gravados são os do momento do registro; a tela recalcula se o peso daquela data for corrigido.
+
+5. FÓRMULAS
+- kcal = MET x 3,5 x peso (kg) / 200 x minutos (gasto bruto, inclui repouso).
+- Peso: última avaliação até a data do exercício; sem avaliação, 88,5 kg.
+- Tempo estimado = repetições x 3 s + séries x 90 s (ajustável). Unilateral conta os dois lados.
+- Com duração real da sessão, os tempos são rateados; a soma dos exercícios é igual ao total.
+- Musculação (MET): 3,5 geral (02054); 6,0 vigoroso (02050); 5,0 agachamento/terra (02052); 3,0 peso corporal (02056); 6,5 peso corporal vigoroso (02057). Leve = moderado.
+- Cardio: MET pela velocidade, faixa publicada mais próxima, sem interpolar. "Outra": sem estimativa.
+- Duração = km x ritmo. Velocidade = km / horas.
+- Total diário = musculação + cardio (manual OU estimativa, nunca os dois).
+- A = consumido - meta. B = consumido - exercício. C = consumido - (Mifflin-St Jeor x 1,3 + exercício líquido).
+- Correlação de Pearson: mínimo 14 dias completos (peso x balanço: 6 intervalos).
+
+6. FONTES
+- 2024 Adult Compendium (tabela em PDF): https://pacompendium.com/wp-content/uploads/2024/01/2024-adult-compendium_1_2024.pdf
+- Caminhada e bicicleta: https://pacompendium.com/walking/ e https://pacompendium.com/bicycling/
+- Artigo do Compendium 2024: https://pmc.ncbi.nlm.nih.gov/articles/PMC10818145/
+- Fórmula MET, ACE: https://www.acefitness.org/resources/pros/expert-articles/6434/5-things-to-know-about-metabolic-equivalents/
+- Fórmula MET, material de cálculo metabólico (ACSM): https://edisciplinas.usp.br/mod/resource/view.php?id=5684487
+- Mifflin-St Jeor: https://msdmanuals.com/medical-calculators/MifflinStJeor.htm
+Limites: a página "conditioning-exercise" não abriu; usei o PDF do mesmo Compendium. As páginas foram lidas por busca e leitura resumida, não linha a linha no original. Não abri um documento oficial do próprio ACSM. O fator 1,3 é uma premissa minha, ajustável.
+
+7. TESTES (servidor Supabase simulado + Chrome)
+- Cálculos novos: 23/23. Fluxo novo em dois aparelhos, migração, offline, celular e computador: todos passaram.
+- Regressão: painel 32/32 (nuvem) e 25/25 (local); acompanhamento corporal 35/35; atualização de banco e segurança passaram.
+NÃO testado: seu Supabase real, aviso em tempo real, celular físico, impressão em PDF.
+
+8. DEMONSTRAÇÃO (dados de teste, não seus)
+Treinamento > Resumo: musculação 256 kcal, cardio 621 kcal, total 877 kcal, 8 km.
+
+9. USO
+Musculação: registre como antes; se cronometrar o treino, use "Duração real" na tabela de sessões.
+Cardio: informe km e ritmo (06:30) e, se o relógio der, as calorias.
+Alimentação: o painel de integração segue o dia escolhido.
+
+10. REGISTROS ANTIGOS
+Preservados nos testes de atualização (navegador e banco). Faça o backup mesmo assim.
+
+11. SINCRONIZAÇÃO
+Passou entre dois aparelhos simulados, inclusive edição, exclusão e queda de conexão, sem duplicar. Confirme no real depois de publicar.
+
+DIFERENÇAS DO PEDIDO
+- Calorias do cardio não são obrigatórias: sem valor manual, entra a estimativa, identificada.
+- Não criei ajuste automático de dieta (era opcional).
+- O CSV de treinos não leva os campos novos; o backup JSON leva.

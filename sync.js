@@ -20,20 +20,27 @@
     conflictCount = (await DB.all('conflicts')).length;
   }
 
+  let schemaVersion = 0;
+  // o banco antigo descartaria em silêncio o que ele não conhece: esses itens esperam a atualização
+  const needsV3 = o => o.data && (o.store === 'cardio' || (o.store === 'workouts' && (o.data.dur != null || o.data.rest != null || !!o.data.effort)));
   async function push() {
     let sent = 0, refused = 0;
     const held = new Set(); // itens que o banco ainda não sabe guardar ficam na fila
+    if (schemaVersion < 3 && (await DB.all('outbox')).some(needsV3)) {
+      schemaVersion = (await rpc('sync_pull', { p_since: 9e15, p_limit: 1 })).v || 2;
+      if (schemaVersion < 3) (await DB.all('outbox')).filter(needsV3).forEach(o => held.add(o.key));
+    }
     for (;;) {
       const queue = (await DB.all('outbox')).filter(o => !held.has(o.key)).sort((a, b) => a.at - b.at).slice(0, 50);
       if (!queue.length) {
-        if (held.size) throw new Error('O banco na nuvem está desatualizado: execute supabase/schema.sql no SQL Editor do Supabase. Suas avaliações estão guardadas neste aparelho, aguardando envio.');
+        if (held.size) throw new Error('O banco na nuvem está desatualizado: execute supabase/schema.sql no SQL Editor do Supabase. Os registros novos estão guardados neste aparelho, aguardando envio.');
         return { sent, refused };
       }
       const results = await rpc('sync_push', { p_ops: queue.map(o => ({ key: o.key, op_id: o.op, store: o.store, id: o.id, data: o.data, base_version: o.base })) });
       for (const r of results) {
         const o = queue.find(x => x.key === r.key);
         if (!o) continue;
-        if (o.store === 'body' && r.status === 'error' && /sync_state_store_check|case not found/i.test(r.message || '')) { held.add(o.key); continue; }
+        if ((o.store === 'body' || o.store === 'cardio') && r.status === 'error' && /sync_state_store_check|case not found/i.test(r.message || '')) { held.add(o.key); continue; }
         const now = await DB.get('outbox', o.key);
         await DB.tx([o.store, 'outbox', 'versions', 'conflicts'], 'readwrite', t => {
           if (r.status === 'ok') {
